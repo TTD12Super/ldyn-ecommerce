@@ -18,7 +18,10 @@ Task 000 supplies the specification pack, directory placeholders, Git hygiene an
 empty environment examples. Task 001 adds the React/TypeScript/Vite frontend with
 a minimal VI/EN shell, routing, providers and local test/build tooling. See the
 [frontend setup and verification guide](frontend/README.md) to start it locally.
-Backend, AI, database and executable CI workflows remain for later tasks.
+Task 002 adds the Java 21/Spring Boot backend foundation with technical HTTP,
+security, error handling and isolated bootstrap tests. See the
+[backend setup and verification guide](backend/README.md).
+AI, business database schema and executable CI workflows remain for later tasks.
 
 - Start with [AGENTS.md](AGENTS.md) and the reading/task sequence in
   [00_EXECUTION_ORDER.md](00_EXECUTION_ORDER.md).
