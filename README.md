@@ -15,8 +15,10 @@ LDYN is a single-vendor e-commerce platform designed for selling gemstone and ja
 ## Repository bootstrap
 
 Task 000 supplies the specification pack, directory placeholders, Git hygiene and
-empty environment examples. Application scaffolds, dependencies, migrations and
-executable CI workflows belong to later tasks; no application can be started yet.
+empty environment examples. Task 001 adds the React/TypeScript/Vite frontend with
+a minimal VI/EN shell, routing, providers and local test/build tooling. See the
+[frontend setup and verification guide](frontend/README.md) to start it locally.
+Backend, AI, database and executable CI workflows remain for later tasks.
 
 - Start with [AGENTS.md](AGENTS.md) and the reading/task sequence in
   [00_EXECUTION_ORDER.md](00_EXECUTION_ORDER.md).
@@ -26,10 +28,11 @@ executable CI workflows belong to later tasks; no application can be started yet
   environment examples and representative Git exclusions. This requires Git and Bash.
 
 The `.env.example` files contain variable names with empty values. They are
-configuration placeholders, not a working runtime contract; finalize them in the
-owning bootstrap task. Copy an example to `.env` only when its service is configured,
-and keep local values out of Git. Frontend `VITE_` variables are public browser
-configuration and must never contain secrets.
+configuration placeholders; finalize them in the owning task. The frontend shell
+starts without environment variables or backend requests. Copy an example to
+`.env` only when its service is configured, and keep local values out of Git.
+Frontend `VITE_` variables are public browser configuration and must never contain
+secrets.
 
 ---
 
@@ -362,7 +365,7 @@ Services will only be extracted when there is a real operational reason.
 - React
 - TypeScript
 - Vite
-- Tailwind CSS
+- Plain CSS foundation (Task 001)
 - React Router
 - TanStack Query
 - Axios
