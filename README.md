@@ -21,6 +21,9 @@ a minimal VI/EN shell, routing, providers and local test/build tooling. See the
 Task 002 adds the Java 21/Spring Boot backend foundation with technical HTTP,
 security, error handling and isolated bootstrap tests. See the
 [backend setup and verification guide](backend/README.md).
+Task 003 supplies a local PostgreSQL/Redis/RabbitMQ stack. See the
+[local infrastructure guide](infra/docker/README.md) for startup, health checks,
+backend connectivity and teardown.
 AI, business database schema and executable CI workflows remain for later tasks.
 
 - Start with [AGENTS.md](AGENTS.md) and the reading/task sequence in

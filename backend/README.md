@@ -33,6 +33,9 @@ admin flow. Existing frontend/browser smoke tests remain regression checks.
 
 ## Runtime configuration
 
+For the Task 003 Docker services and exact local startup commands, use the
+[local infrastructure guide](../infra/docker/README.md).
+
 Provide `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and
 `SPRING_DATASOURCE_PASSWORD` through the environment or deployment secret store.
 The URL must be a PostgreSQL JDBC URL. Optional `SERVER_PORT` defaults to 8080.
