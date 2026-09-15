@@ -67,7 +67,8 @@ class ApiFoundationIT {
         mvc.perform(get("/login")).andExpect(status().isUnauthorized());
         mvc.perform(get("/logout")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/v1/health").header("Origin", "https://untrusted.invalid"))
-                .andExpect(status().isOk())
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"))
                 .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
     }
 }

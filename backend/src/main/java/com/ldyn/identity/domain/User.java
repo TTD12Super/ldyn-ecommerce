@@ -11,12 +11,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * Minimal user persistence mapping for Task 004.
- *
- * <p>No repository, service, controller, credential, session, or authorization behavior
- * is introduced here. Later identity tasks can extend this foundation with forward migrations.
- */
+/** Customer identity mapping; credential and session secrets live in separate tables. */
 @Entity
 @Table(name = "users")
 public class User {
@@ -37,6 +32,13 @@ public class User {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified;
+
+    public boolean isEmailVerified() {
+        return emailVerified;
+    }
 
     protected User() {
         // Required by JPA.

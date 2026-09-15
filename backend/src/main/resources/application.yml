@@ -35,3 +35,15 @@ server:
 logging:
   pattern:
     level: '%5p [requestId=%X{requestId:-}]'
+
+ldyn:
+  auth:
+    local-http: false
+    session-ttl: 8h
+    verification-ttl: 24h
+    reset-ttl: 30m
+    allowed-origins: ${LDYN_AUTH_ALLOWED_ORIGINS:}
+    ip-limit: 60
+    account-limit: 10
+    rate-window: 15m
+    max-rate-keys: 10000
