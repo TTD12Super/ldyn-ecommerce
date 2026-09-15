@@ -121,8 +121,9 @@ java -jar backend/target/ldyn-backend-0.1.0-SNAPSHOT.jar
 
 This uses the normal application configuration, not the H2 test profile. Startup
 must show a PostgreSQL connection, Flyway validation and JPA initialization.
-Hibernate remains `ddl-auto=validate`; Flyway remains enabled. With Task 002's
-empty migration directory, only Flyway's technical history table is expected.
+Hibernate remains `ddl-auto=validate`; Flyway remains enabled. Task 004 applies
+the `users` identity foundation alongside Flyway's technical history table; no
+business tables are expected yet.
 The existing liveness endpoint alone does not prove database readiness:
 
 ```bash

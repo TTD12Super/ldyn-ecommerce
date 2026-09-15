@@ -24,7 +24,8 @@ security, error handling and isolated bootstrap tests. See the
 Task 003 supplies a local PostgreSQL/Redis/RabbitMQ stack. See the
 [local infrastructure guide](infra/docker/README.md) for startup, health checks,
 backend connectivity and teardown.
-AI, business database schema and executable CI workflows remain for later tasks.
+AI, business database schema and executable CI workflows remain for later tasks;
+Task 004 adds only the minimal Flyway identity foundation.
 
 - Start with [AGENTS.md](AGENTS.md) and the reading/task sequence in
   [00_EXECUTION_ORDER.md](00_EXECUTION_ORDER.md).
