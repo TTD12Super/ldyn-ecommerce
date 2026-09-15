@@ -22,11 +22,11 @@ Mockito's inline support. This avoids dynamic self-attachment on Java 21. The
 JVM's class-data-sharing warning is expected with this test-only agent.
 
 The `test` profile exists **only in test resources** and uses an isolated,
-in-memory H2 database. Flyway stays enabled and Hibernate stays in `validate`
-mode. This checks wiring and the empty schema, not PostgreSQL compatibility.
-H2, test configuration and test fixture endpoints are excluded from the runnable
-jar. PostgreSQL/Testcontainers schema validation belongs with the first migrations;
-these tests must not be treated as evidence for PostgreSQL-specific behavior.
+in-memory H2 database for fast bootstrap and HTTP regression tests. Flyway stays
+enabled and Hibernate stays in `validate` mode. H2 checks wiring and the portable
+mapping, while `DatabaseFoundationIT` uses PostgreSQL Testcontainers as the
+authoritative migration, constraint and PostgreSQL-dialect proof. H2, test
+configuration and test fixture endpoints are excluded from the runnable jar.
 
 Level 4 is N/A for this task: there is no connected frontend/backend customer or
 admin flow. Existing frontend/browser smoke tests remain regression checks.
@@ -49,11 +49,13 @@ java -jar target/ldyn-backend-0.1.0-SNAPSHOT.jar
 Normal startup requires a reachable PostgreSQL database. Hibernate uses
 `ddl-auto=validate`, Open Session in View is off, and JDBC timestamps use UTC.
 SQL script initialization is off. Flyway validates on migration, refuses `clean`,
-and does not automatically baseline an existing schema. The migration directory
-contains no SQL yet; only Flyway's own technical history table may be created.
-No Dockerfile or Compose infrastructure is introduced in Task 002.
-Flyway's "No migrations found" warning is expected until Task 004 adds SQL;
-it is not suppressed and does not indicate that Flyway has been disabled.
+and does not automatically baseline an existing schema. Flyway currently applies
+`V1__initial_identity.sql`, which creates only the minimal `users` identity
+foundation. No credentials, tokens, repositories, services, controllers or
+business tables are included. Future migrations are forward-only: an applied
+migration is never edited; use a forward-fix migration or a compatible artifact
+rollback when correction is required. No Dockerfile or Compose infrastructure is
+introduced in this task.
 
 ## Module boundaries
 
@@ -102,6 +104,7 @@ and [supports Java 21](https://docs.spring.io/spring-boot/3.5/system-requirement
 | PostgreSQL JDBC driver | Required database connectivity | BSD 2-Clause / runtime |
 | Spring Boot Test | JUnit 5, AssertJ, Spring testing and Mockito when needed | Apache 2.0 starter / test only |
 | H2 | Isolated bootstrap tests before domain migrations | MPL 2.0 or EPL 1.0 / test only |
+| Testcontainers JUnit Jupiter and PostgreSQL modules | Real PostgreSQL migration and JPA validation tests | MIT / test only |
 
 These are established upstream projects; the Maven toolchain plugins are managed
 by the Boot parent. Review upstream patch releases/advisories when upgrading.
@@ -111,8 +114,10 @@ feature that the JDK or existing Spring dependencies can already handle.
 
 ## Compatibility and rollback
 
-No frontend or API consumer changes are required. Roll back the application
-artifact if needed; no business schema migration needs reversal. Full identity,
-PostgreSQL schema/transaction tests, infrastructure, observability and executable
-GitHub CI belong to later tasks. CI is N/A while `.github/workflows/` contains
-only its placeholder; Task 028 owns CI quality gates.
+No frontend or API consumer changes are required. The first migration is safe to
+apply to an empty database and must remain immutable after it is applied. To
+correct a deployed schema, add a new forward migration; do not use Flyway clean
+or edit `V1__initial_identity.sql`. Full identity behavior, repositories,
+PostgreSQL transaction coverage and executable GitHub CI belong to later tasks.
+CI is N/A while `.github/workflows/` contains only its placeholder; Task 028 owns
+CI quality gates.

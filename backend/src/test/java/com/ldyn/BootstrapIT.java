@@ -30,24 +30,32 @@ class BootstrapIT {
     @Autowired private DataSource dataSource;
 
     @Test
-    void bootsWithFlywayAndJpaValidationWithoutDomainPersistence() throws Exception {
+    void bootsWithFlywayAndJpaValidationForTheIdentityFoundation() throws Exception {
         assertThat(context.getBean(LdynApplication.class)).isNotNull();
         assertThat(environment.getProperty("spring.jpa.hibernate.ddl-auto")).isEqualTo("validate");
         assertThat(entityManagerFactory.getProperties()).containsEntry("hibernate.hbm2ddl.auto", "validate");
-        assertThat(entityManagerFactory.getMetamodel().getEntities()).isEmpty();
+        assertThat(entityManagerFactory.getMetamodel().getEntities())
+                .extracting(entityType -> entityType.getName())
+                .containsExactly("User");
         assertThat(flyway.getConfiguration().isCleanDisabled()).isTrue();
         assertThat(flyway.getConfiguration().isBaselineOnMigrate()).isFalse();
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
-        assertThat(flyway.info().all()).isEmpty();
+        assertThat(flyway.info().all())
+                .filteredOn(info -> info.getVersion() != null)
+                .singleElement()
+                .satisfies(info -> {
+                    assertThat(info.getVersion().getVersion()).isEqualTo("1");
+                    assertThat(info.getDescription()).isEqualTo("initial identity");
+                });
 
-        // Only Flyway's technical history may exist; Task 002 creates no domain schema.
+        // Only Flyway's technical history and the Task 004 identity foundation may exist.
         try (Connection connection = dataSource.getConnection();
              var tables = connection.getMetaData().getTables(null, "PUBLIC", "%", new String[]{"TABLE"})) {
             List<String> tableNames = new ArrayList<>();
             while (tables.next()) {
-                tableNames.add(tables.getString("TABLE_NAME"));
+                tableNames.add(tables.getString("TABLE_NAME").toLowerCase());
             }
-            assertThat(tableNames).containsExactly("flyway_schema_history");
+            assertThat(tableNames).containsExactlyInAnyOrder("flyway_schema_history", "users");
         }
     }
 
