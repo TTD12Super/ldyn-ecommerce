@@ -42,20 +42,17 @@ class BootstrapIT {
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
         assertThat(flyway.info().all())
                 .filteredOn(info -> info.getVersion() != null)
-                .singleElement()
-                .satisfies(info -> {
-                    assertThat(info.getVersion().getVersion()).isEqualTo("1");
-                    assertThat(info.getDescription()).isEqualTo("initial identity");
-                });
+                .extracting(info -> info.getVersion().getVersion()).containsExactly("1", "2");
 
-        // Only Flyway's technical history and the Task 004 identity foundation may exist.
+        // Task 005 adds only customer authentication tables.
         try (Connection connection = dataSource.getConnection();
              var tables = connection.getMetaData().getTables(null, "PUBLIC", "%", new String[]{"TABLE"})) {
             List<String> tableNames = new ArrayList<>();
             while (tables.next()) {
                 tableNames.add(tables.getString("TABLE_NAME").toLowerCase());
             }
-            assertThat(tableNames).containsExactlyInAnyOrder("flyway_schema_history", "users");
+            assertThat(tableNames).containsExactlyInAnyOrder("flyway_schema_history", "users", "user_credentials",
+                    "auth_sessions", "auth_challenges", "external_identities");
         }
     }
 

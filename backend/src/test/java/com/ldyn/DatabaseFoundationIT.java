@@ -63,11 +63,13 @@ class DatabaseFoundationIT {
                 "SELECT table_name FROM information_schema.tables "
                         + "WHERE table_schema = 'public' ORDER BY table_name",
                 String.class);
-        assertThat(tables).containsExactly("flyway_schema_history", "users");
+        assertThat(tables).containsExactly("auth_challenges", "auth_sessions", "external_identities",
+                "flyway_schema_history", "user_credentials", "users");
 
         List<Map<String, Object>> history = jdbc.queryForList(
                 "SELECT version, description, success FROM flyway_schema_history ORDER BY installed_rank");
-        assertThat(history).singleElement().satisfies(row -> {
+        assertThat(history).hasSize(2);
+        assertThat(history.getFirst()).satisfies(row -> {
             assertThat(row.get("version").toString()).isEqualTo("1");
             assertThat(row.get("description")).isEqualTo("initial identity");
             assertThat(row.get("success")).isEqualTo(true);
@@ -88,7 +90,7 @@ class DatabaseFoundationIT {
                         + "ORDER BY constraint_name",
                 String.class);
         assertThat(constraints).containsExactly(
-                "ck_users_email_not_blank", "ck_users_status", "pk_users", "uk_users_email");
+                "ck_users_email_normalized", "ck_users_email_not_blank", "ck_users_status", "pk_users", "uk_users_email");
 
         List<String> indexes = jdbc.queryForList(
                 "SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'users' "

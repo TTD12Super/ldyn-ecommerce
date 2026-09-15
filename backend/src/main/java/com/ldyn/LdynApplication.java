@@ -4,7 +4,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
 
-// Identity is a later task; do not create Spring's default user or log a generated password.
+// LDYN owns customer authentication; never create or log a generated default password.
 @SpringBootApplication(exclude = UserDetailsServiceAutoConfiguration.class)
 public class LdynApplication {
 
