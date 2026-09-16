@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { CatalogRequestError, loadProduct } from '../features/catalog/api'
 import { formatVnd } from '../features/catalog/formatPrice'
+import { GemologyDetails } from '../features/catalog/GemologyDetails'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { usePageDescription } from '../hooks/usePageDescription'
 
@@ -41,6 +42,7 @@ export function ProductDetailPage() {
               <dd><ul>{data.collections.map((collection) => <li key={collection.id}>{collection.name}</li>)}</ul></dd></div>}
           </dl>
         </div>
+        <GemologyDetails gemology={data.gemology} jewelry={data.jewelry} />
       </> : <div className="catalog-feedback">
         <h1 id="product-title">{t(notFound ? 'catalogNotFoundTitle' : 'catalogDetailTitle')}</h1>
         {product.isFetching || product.isPending ? <p role="status">{t('catalogLoading')}</p>

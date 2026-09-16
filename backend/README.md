@@ -6,6 +6,8 @@ for routes, security choices, provider limitations and operations.
 
 Task 007 adds the [catalog foundation](CATALOG.md): published public products,
 ADMIN catalog APIs, VI/EN categories/collections and canonical VND pricing.
+Task 008 adds optional [gemology and jewelry attributes](GEMOLOGY.md), ADMIN
+management APIs and customer-safe published product-detail sections.
 
 ## Build and verification
 
@@ -25,12 +27,11 @@ Test JVMs load Mockito's agent explicitly because Spring Boot Test initializes
 Mockito's inline support. This avoids dynamic self-attachment on Java 21. The
 JVM's class-data-sharing warning is expected with this test-only agent.
 
-The `test` profile exists **only in test resources** and uses an isolated,
-in-memory H2 database for fast bootstrap and HTTP regression tests. Flyway stays
-enabled and Hibernate stays in `validate` mode. H2 checks wiring and the portable
-mapping, while `DatabaseFoundationIT` uses PostgreSQL Testcontainers as the
-authoritative migration, constraint and PostgreSQL-dialect proof. H2, test
-configuration and test fixture endpoints are excluded from the runnable jar.
+The `test` profile exists **only in test resources**. Full-context tests override
+its fallback datasource with isolated PostgreSQL Testcontainers, including
+bootstrap/HTTP regressions now that V5 uses PostgreSQL JSONB constraints. Flyway
+stays enabled and Hibernate stays in `validate` mode. Test configuration,
+fixtures and the legacy test-only H2 dependency are excluded from the runnable jar.
 
 Task 005 Level 4 runs `AuthSystemIT`: real HTTP through the embedded server and
 Spring Security to PostgreSQL, using a test-only mailbox. The existing Playwright
@@ -57,9 +58,10 @@ java -jar target/ldyn-backend-0.1.0-SNAPSHOT.jar
 Normal startup requires a reachable PostgreSQL database. Hibernate uses
 `ddl-auto=validate`, Open Session in View is off, and JDBC timestamps use UTC.
 SQL script initialization is off. Flyway validates on migration, refuses `clean`,
-and does not automatically baseline an existing schema. Flyway applies V1–V4:
+and does not automatically baseline an existing schema. Flyway applies V1–V5:
 `V1__initial_identity.sql`, `V2__customer_authentication.sql`,
-`V3__rbac_admin_foundation.sql` and `V4__catalog_foundation.sql`. V2 adds
+`V3__rbac_admin_foundation.sql`, `V4__catalog_foundation.sql` and
+`V5__gemology_product_model.sql`. V2 adds
 customer credentials, sessions, challenges, provider identity keys and email
 verification state. Authentication repositories use explicit parameterized JDBC
 SQL for row locking; JPA continues to validate the `User` mapping. Migrations are

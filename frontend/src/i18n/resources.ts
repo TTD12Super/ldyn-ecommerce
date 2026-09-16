@@ -1,4 +1,7 @@
+import { gemologyTranslations } from './gemology'
+
 const vi = {
+  ...gemologyTranslations.vi,
   catalogTitle: 'Sản phẩm',
   catalogDocumentTitle: 'Sản phẩm — LDYN',
   catalogIntroduction: 'Khám phá những thiết kế được tuyển chọn tại LDYN.',
@@ -45,6 +48,7 @@ const vi = {
 }
 
 const en: Record<keyof typeof vi, string> = {
+  ...gemologyTranslations.en,
   catalogTitle: 'Products',
   catalogDocumentTitle: 'Products — LDYN',
   catalogIntroduction: 'Explore thoughtfully selected pieces at LDYN.',

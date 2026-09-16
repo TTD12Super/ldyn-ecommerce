@@ -1,3 +1,5 @@
+import { isGemology, isJewelry, type Gemology, type Jewelry } from './gemology'
+
 export type CatalogLocale = 'vi' | 'en'
 
 export interface ProductSummary {
@@ -17,6 +19,8 @@ export interface CatalogGroup {
 }
 
 export interface ProductDetail extends ProductSummary {
+  gemology?: Gemology | null
+  jewelry?: Jewelry | null
   description: string
   seoTitle: string | null
   seoDescription: string | null
@@ -90,7 +94,9 @@ export async function loadProduct(slug: string, locale: CatalogLocale, signal: A
     || !('seoTitle' in data) || !isOptionalText(data.seoTitle)
     || !('seoDescription' in data) || !isOptionalText(data.seoDescription)
     || !('categories' in data) || !Array.isArray(data.categories) || !data.categories.every(isGroup)
-    || !('collections' in data) || !Array.isArray(data.collections) || !data.collections.every(isGroup)) {
+    || !('collections' in data) || !Array.isArray(data.collections) || !data.collections.every(isGroup)
+    || !isGemology('gemology' in data ? data.gemology : undefined)
+    || !isJewelry('jewelry' in data ? data.jewelry : undefined)) {
     throw new CatalogRequestError(502)
   }
   return data as ProductDetail
