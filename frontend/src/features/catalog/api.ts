@@ -1,0 +1,97 @@
+export type CatalogLocale = 'vi' | 'en'
+
+export interface ProductSummary {
+  id: string
+  sku: string
+  slug: string
+  status: 'PUBLISHED'
+  name: string
+  price: { amount: number; currency: 'VND' }
+}
+
+export interface CatalogGroup {
+  id: string
+  slug: string
+  name: string
+  description: string
+}
+
+export interface ProductDetail extends ProductSummary {
+  description: string
+  seoTitle: string | null
+  seoDescription: string | null
+  categories: CatalogGroup[]
+  collections: CatalogGroup[]
+}
+
+export interface ProductPage {
+  items: ProductSummary[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+}
+
+export class CatalogRequestError extends Error {
+  readonly status: number
+
+  constructor(status: number) {
+    super('Catalog request failed')
+    this.status = status
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function isProduct(value: unknown): value is ProductSummary {
+  return isRecord(value) && typeof value.id === 'string' && typeof value.sku === 'string'
+    && typeof value.slug === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value.slug)
+    && value.status === 'PUBLISHED' && typeof value.name === 'string'
+    && isRecord(value.price) && value.price.currency === 'VND'
+    && typeof value.price.amount === 'number' && Number.isSafeInteger(value.price.amount)
+    && value.price.amount > 0
+}
+
+function isGroup(value: unknown): value is CatalogGroup {
+  return isRecord(value) && typeof value.id === 'string' && typeof value.slug === 'string'
+    && typeof value.name === 'string' && typeof value.description === 'string'
+}
+
+function isOptionalText(value: unknown): value is string | null {
+  return value === null || typeof value === 'string'
+}
+
+function isNonNegativeInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+async function request(path: string, signal: AbortSignal): Promise<unknown> {
+  const response = await fetch(path, { credentials: 'include', cache: 'no-store', signal })
+  if (!response.ok) throw new CatalogRequestError(response.status)
+  return response.json()
+}
+
+export async function loadProducts(locale: CatalogLocale, page: number, signal: AbortSignal): Promise<ProductPage> {
+  const params = new URLSearchParams({ locale, page: String(page), size: '20', sort: 'createdAt,desc' })
+  const data = await request(`/api/v1/products?${params}`, signal)
+  if (!isRecord(data) || !Array.isArray(data.items) || !data.items.every(isProduct)
+    || !isNonNegativeInteger(data.page) || !isNonNegativeInteger(data.size) || data.size < 1
+    || !isNonNegativeInteger(data.totalElements) || !isNonNegativeInteger(data.totalPages)) {
+    throw new CatalogRequestError(502)
+  }
+  return data as unknown as ProductPage
+}
+
+export async function loadProduct(slug: string, locale: CatalogLocale, signal: AbortSignal): Promise<ProductDetail> {
+  const data = await request(`/api/v1/products/${encodeURIComponent(slug)}?locale=${locale}`, signal)
+  if (!isProduct(data) || !('description' in data) || typeof data.description !== 'string'
+    || !('seoTitle' in data) || !isOptionalText(data.seoTitle)
+    || !('seoDescription' in data) || !isOptionalText(data.seoDescription)
+    || !('categories' in data) || !Array.isArray(data.categories) || !data.categories.every(isGroup)
+    || !('collections' in data) || !Array.isArray(data.collections) || !data.collections.every(isGroup)) {
+    throw new CatalogRequestError(502)
+  }
+  return data as ProductDetail
+}

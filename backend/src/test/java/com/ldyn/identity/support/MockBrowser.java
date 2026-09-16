@@ -27,6 +27,11 @@ public final class MockBrowser {
         refreshCsrf();
         return send(post(path).header("X-CSRF-TOKEN", csrf).contentType("application/json").content(raw));
     }
+    public MockHttpServletResponse putJson(String path, Object body) throws Exception {
+        refreshCsrf();
+        return send(put(path).header("X-CSRF-TOKEN", csrf).contentType("application/json")
+                .content(mapper.writeValueAsString(body)));
+    }
     public void refreshCsrf() throws Exception {
         var response = getPath("/api/v1/auth/csrf");
         if (response.getStatus() != 200) throw new AssertionError("CSRF bootstrap failed: " + response.getStatus());

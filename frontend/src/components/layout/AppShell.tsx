@@ -25,6 +25,9 @@ export function AppShell() {
             <NavLink className="nav-link" to="/" end>
               {t('homeLink')}
             </NavLink>
+            <NavLink className="nav-link" to="/products">
+              {t('catalogTitle')}
+            </NavLink>
           </nav>
           <LanguageSelector />
         </div>

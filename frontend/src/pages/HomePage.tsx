@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { usePageTitle } from '../hooks/usePageTitle'
 
 export function HomePage() {
@@ -13,6 +14,7 @@ export function HomePage() {
       <p className="intro-note">{t('homeNote')}</p>
       <div className="intro-rule" aria-hidden="true" />
       <p className="opening-note">{t('openingNote')}</p>
+      <Link className="return-link" to="/products">{t('catalogExplore')}</Link>
     </section>
   )
 }

@@ -1,0 +1,164 @@
+package com.ldyn.catalog.infrastructure;
+
+import com.ldyn.catalog.domain.*;
+import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class CatalogRepository {
+    public record ProductRow(UUID id, String sku, String slug, ProductStatus status, BigDecimal sellingPriceVnd,
+            Instant createdAt, Instant updatedAt) { }
+    public record LocalizedProduct(ProductRow product, ProductTranslation translation) { }
+    public record TaxonomyRow(UUID id, String slug, Instant createdAt, Instant updatedAt) { }
+    public record LocalizedTaxonomy(TaxonomyRow taxonomy, TaxonomyTranslation translation) { }
+    public record ProductContent(List<ProductTranslation> translations, List<UUID> categoryIds, List<UUID> collectionIds) { }
+    private final JdbcTemplate jdbc;
+    private final NamedParameterJdbcTemplate named;
+    public CatalogRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; this.named = new NamedParameterJdbcTemplate(jdbc); }
+
+    public Optional<ProductRow> product(UUID id, boolean lock) {
+        return jdbc.query("SELECT p.* FROM products p WHERE p.id=?" + (lock ? " FOR UPDATE" : ""),
+                this::productRow, id).stream().findFirst();
+    }
+    public UUID createProduct(ProductInput input, Instant now) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("INSERT INTO products(id,sku,slug,status,selling_price_vnd,created_at,updated_at) VALUES(?,?,?,'DRAFT',?,?,?)",
+                id, input.sku(), input.slug(), input.sellingPriceVnd(), Timestamp.from(now), Timestamp.from(now));
+        replaceProductContent(id, input);
+        return id;
+    }
+    public void updateProduct(UUID id, ProductInput input, Instant now) {
+        jdbc.update("UPDATE products SET sku=?,selling_price_vnd=?,updated_at=? WHERE id=?",
+                input.sku(), input.sellingPriceVnd(), Timestamp.from(now), id);
+        replaceProductContent(id, input);
+    }
+    private void replaceProductContent(UUID id, ProductInput input) {
+        jdbc.update("DELETE FROM product_translations WHERE product_id=?", id);
+        jdbc.update("DELETE FROM product_categories WHERE product_id=?", id);
+        jdbc.update("DELETE FROM product_collections WHERE product_id=?", id);
+        for (var translation : input.translations()) {
+            jdbc.update("INSERT INTO product_translations(product_id,locale,name,description,seo_title,seo_description) VALUES(?,?,?,?,?,?)",
+                    id, translation.locale(), translation.name(), translation.description(), translation.seoTitle(), translation.seoDescription());
+        }
+        for (UUID category : input.categoryIds()) jdbc.update("INSERT INTO product_categories(product_id,category_id) VALUES(?,?)", id, category);
+        for (UUID collection : input.collectionIds()) jdbc.update("INSERT INTO product_collections(product_id,collection_id) VALUES(?,?)", id, collection);
+    }
+    public void changeStatus(UUID id, ProductStatus status, Instant now) {
+        jdbc.update("UPDATE products SET status=?,updated_at=? WHERE id=?", status.name(), Timestamp.from(now), id);
+    }
+    public List<ProductRow> adminProducts(CatalogPage page) {
+        return jdbc.query("SELECT p.* FROM products p ORDER BY " + page.orderBy() + " LIMIT ? OFFSET ?",
+                this::productRow, page.size(), page.offset());
+    }
+    public long productCount(boolean published) {
+        return jdbc.queryForObject("SELECT count(*) FROM products" + (published ? " WHERE status='PUBLISHED'" : ""), Long.class);
+    }
+    public List<LocalizedProduct> publicProducts(CatalogPage page, String locale) {
+        return jdbc.query("SELECT p.*,t.locale,t.name,t.description,t.seo_title,t.seo_description "
+                        + "FROM products p JOIN product_translations t ON t.product_id=p.id AND t.locale=? "
+                        + "WHERE p.status='PUBLISHED' ORDER BY " + page.orderBy() + " LIMIT ? OFFSET ?",
+                this::localizedProduct, locale, page.size(), page.offset());
+    }
+    public Optional<LocalizedProduct> publicProduct(String slug, String locale) {
+        return jdbc.query("SELECT p.*,t.locale,t.name,t.description,t.seo_title,t.seo_description "
+                        + "FROM products p JOIN product_translations t ON t.product_id=p.id AND t.locale=? "
+                        + "WHERE p.status='PUBLISHED' AND p.slug=?", this::localizedProduct, locale, slug).stream().findFirst();
+    }
+    /** Three bounded batch queries for any admin page; no query per product. */
+    public Map<UUID, ProductContent> productContent(List<UUID> ids) {
+        Map<UUID, ProductContent> content = new HashMap<>();
+        ids.forEach(id -> content.put(id, new ProductContent(new ArrayList<>(), new ArrayList<>(), new ArrayList<>())));
+        if (ids.isEmpty()) return content;
+        var parameters = Map.of("ids", ids);
+        named.query("SELECT product_id,locale,name,description,seo_title,seo_description FROM product_translations "
+                        + "WHERE product_id IN (:ids) ORDER BY locale", parameters,
+                (org.springframework.jdbc.core.RowCallbackHandler) rs -> content.get(rs.getObject("product_id", UUID.class)).translations().add(translation(rs)));
+        named.query("SELECT product_id,category_id FROM product_categories WHERE product_id IN (:ids) ORDER BY category_id", parameters,
+                (org.springframework.jdbc.core.RowCallbackHandler) rs -> content.get(rs.getObject("product_id", UUID.class)).categoryIds().add(rs.getObject("category_id", UUID.class)));
+        named.query("SELECT product_id,collection_id FROM product_collections WHERE product_id IN (:ids) ORDER BY collection_id", parameters,
+                (org.springframework.jdbc.core.RowCallbackHandler) rs -> content.get(rs.getObject("product_id", UUID.class)).collectionIds().add(rs.getObject("collection_id", UUID.class)));
+        return content;
+    }
+    public boolean referencesExist(TaxonomyKind kind, List<UUID> ids) {
+        if (ids.isEmpty()) return true;
+        return named.queryForObject("SELECT count(*) FROM " + kind.table() + " WHERE id IN (:ids)", Map.of("ids", ids), Long.class) == ids.size();
+    }
+    public Optional<TaxonomyRow> taxonomy(TaxonomyKind kind, UUID id, boolean lock) {
+        return jdbc.query("SELECT p.* FROM " + kind.table() + " p WHERE p.id=?" + (lock ? " FOR UPDATE" : ""),
+                this::taxonomyRow, id).stream().findFirst();
+    }
+    public UUID createTaxonomy(TaxonomyKind kind, TaxonomyInput input, Instant now) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("INSERT INTO " + kind.table() + "(id,slug,created_at,updated_at) VALUES(?,?,?,?)",
+                id, input.slug(), Timestamp.from(now), Timestamp.from(now));
+        replaceTaxonomyTranslations(kind, id, input.translations());
+        return id;
+    }
+    public void updateTaxonomy(TaxonomyKind kind, UUID id, TaxonomyInput input, Instant now) {
+        jdbc.update("UPDATE " + kind.table() + " SET updated_at=? WHERE id=?", Timestamp.from(now), id);
+        replaceTaxonomyTranslations(kind, id, input.translations());
+    }
+    private void replaceTaxonomyTranslations(TaxonomyKind kind, UUID id, List<TaxonomyTranslation> translations) {
+        jdbc.update("DELETE FROM " + kind.translations() + " WHERE " + kind.ownerColumn() + "=?", id);
+        for (var translation : translations) {
+            jdbc.update("INSERT INTO " + kind.translations() + "(" + kind.ownerColumn() + ",locale,name,description) VALUES(?,?,?,?)",
+                    id, translation.locale(), translation.name(), translation.description());
+        }
+    }
+    public List<TaxonomyTranslation> taxonomyTranslations(TaxonomyKind kind, UUID id) {
+        return jdbc.query("SELECT locale,name,description FROM " + kind.translations() + " WHERE " + kind.ownerColumn() + "=? ORDER BY locale",
+                (rs, row) -> taxonomyTranslation(rs), id);
+    }
+    public List<LocalizedTaxonomy> publicTaxonomies(TaxonomyKind kind, CatalogPage page, String locale) {
+        return jdbc.query(taxonomySelect(kind) + " ORDER BY " + page.orderBy() + " LIMIT ? OFFSET ?",
+                this::localizedTaxonomy, locale, page.size(), page.offset());
+    }
+    public long taxonomyCount(TaxonomyKind kind) {
+        return jdbc.queryForObject("SELECT count(*) FROM " + kind.table(), Long.class);
+    }
+    public Optional<LocalizedTaxonomy> publicTaxonomy(TaxonomyKind kind, String slug, String locale) {
+        return jdbc.query(taxonomySelect(kind) + " WHERE p.slug=?", this::localizedTaxonomy, locale, slug).stream().findFirst();
+    }
+    public List<LocalizedTaxonomy> productTaxonomies(TaxonomyKind kind, UUID productId, String locale) {
+        return jdbc.query(taxonomySelect(kind) + " JOIN " + kind.productJoin() + " link ON link." + kind.ownerColumn()
+                        + "=p.id WHERE link.product_id=? ORDER BY p.slug,p.id", this::localizedTaxonomy, locale, productId);
+    }
+    private String taxonomySelect(TaxonomyKind kind) {
+        return "SELECT p.*,t.locale,t.name,t.description FROM " + kind.table() + " p JOIN " + kind.translations()
+                + " t ON t." + kind.ownerColumn() + "=p.id AND t.locale=?";
+    }
+    private ProductRow productRow(ResultSet rs, int row) throws SQLException {
+        return new ProductRow(rs.getObject("id", UUID.class), rs.getString("sku"), rs.getString("slug"),
+                ProductStatus.valueOf(rs.getString("status")), rs.getBigDecimal("selling_price_vnd"),
+                rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant());
+    }
+    private ProductTranslation translation(ResultSet rs) throws SQLException {
+        return new ProductTranslation(rs.getString("locale"), rs.getString("name"), rs.getString("description"),
+                rs.getString("seo_title"), rs.getString("seo_description"));
+    }
+    private LocalizedProduct localizedProduct(ResultSet rs, int row) throws SQLException {
+        return new LocalizedProduct(productRow(rs, row), translation(rs));
+    }
+    private TaxonomyRow taxonomyRow(ResultSet rs, int row) throws SQLException {
+        return new TaxonomyRow(rs.getObject("id", UUID.class), rs.getString("slug"), rs.getTimestamp("created_at").toInstant(),
+                rs.getTimestamp("updated_at").toInstant());
+    }
+    private TaxonomyTranslation taxonomyTranslation(ResultSet rs) throws SQLException {
+        return new TaxonomyTranslation(rs.getString("locale"), rs.getString("name"), rs.getString("description"));
+    }
+    private LocalizedTaxonomy localizedTaxonomy(ResultSet rs, int row) throws SQLException {
+        return new LocalizedTaxonomy(taxonomyRow(rs, row), taxonomyTranslation(rs));
+    }
+}

@@ -4,6 +4,9 @@ Java 21 / Spring Boot 3.5.16 modular monolith. Task 004 introduced the user sche
 Task 005 adds customer authentication. See [customer authentication](AUTHENTICATION.md)
 for routes, security choices, provider limitations and operations.
 
+Task 007 adds the [catalog foundation](CATALOG.md): published public products,
+ADMIN catalog APIs, VI/EN categories/collections and canonical VND pricing.
+
 ## Build and verification
 
 Use a JDK 21 and Maven 3.9+. Maven Enforcer rejects another Java major version.
@@ -54,8 +57,9 @@ java -jar target/ldyn-backend-0.1.0-SNAPSHOT.jar
 Normal startup requires a reachable PostgreSQL database. Hibernate uses
 `ddl-auto=validate`, Open Session in View is off, and JDBC timestamps use UTC.
 SQL script initialization is off. Flyway validates on migration, refuses `clean`,
-and does not automatically baseline an existing schema. Flyway currently applies
-`V1__initial_identity.sql` and `V2__customer_authentication.sql`. The latter adds
+and does not automatically baseline an existing schema. Flyway applies V1–V4:
+`V1__initial_identity.sql`, `V2__customer_authentication.sql`,
+`V3__rbac_admin_foundation.sql` and `V4__catalog_foundation.sql`. V2 adds
 customer credentials, sessions, challenges, provider identity keys and email
 verification state. Authentication repositories use explicit parameterized JDBC
 SQL for row locking; JPA continues to validate the `User` mapping. Migrations are

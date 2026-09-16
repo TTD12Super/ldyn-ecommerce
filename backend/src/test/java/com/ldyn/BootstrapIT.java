@@ -42,9 +42,9 @@ class BootstrapIT {
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
         assertThat(flyway.info().all())
                 .filteredOn(info -> info.getVersion() != null)
-                .extracting(info -> info.getVersion().getVersion()).containsExactly("1", "2", "3");
+                .extracting(info -> info.getVersion().getVersion()).containsExactly("1", "2", "3", "4");
 
-        // Identity and RBAC tables only; commerce belongs to later tasks.
+        // Only the identity, RBAC and Task 007 catalog tables are present.
         try (Connection connection = dataSource.getConnection();
              var tables = connection.getMetaData().getTables(null, "PUBLIC", "%", new String[]{"TABLE"})) {
             List<String> tableNames = new ArrayList<>();
@@ -52,7 +52,9 @@ class BootstrapIT {
                 tableNames.add(tables.getString("TABLE_NAME").toLowerCase());
             }
             assertThat(tableNames).containsExactlyInAnyOrder("flyway_schema_history", "users", "user_credentials",
-                    "auth_sessions", "auth_challenges", "external_identities", "roles", "user_roles", "role_audit");
+                    "auth_sessions", "auth_challenges", "external_identities", "roles", "user_roles", "role_audit",
+                    "products", "product_translations", "categories", "category_translations",
+                    "collections", "collection_translations", "product_categories", "product_collections");
         }
     }
 

@@ -1,0 +1,55 @@
+import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { Link, useParams } from 'react-router'
+import { CatalogRequestError, loadProduct } from '../features/catalog/api'
+import { formatVnd } from '../features/catalog/formatPrice'
+import { usePageTitle } from '../hooks/usePageTitle'
+import { usePageDescription } from '../hooks/usePageDescription'
+
+export function ProductDetailPage() {
+  const { slug = '' } = useParams()
+  const { t, i18n } = useTranslation()
+  const locale = i18n.resolvedLanguage === 'en' ? 'en' : 'vi'
+  const product = useQuery({
+    queryKey: ['catalog-product', slug, locale],
+    queryFn: ({ signal }) => loadProduct(slug, locale, signal),
+    retry: false, gcTime: 0, staleTime: 0, refetchOnMount: 'always',
+  })
+  const data = !product.isFetching && product.isSuccess ? product.data : undefined
+  const notFound = product.isError && product.error instanceof CatalogRequestError && product.error.status === 404
+  const title = data ? `${data.seoTitle || data.name} — LDYN`
+    : t(notFound ? 'catalogNotFoundDocumentTitle' : 'catalogDetailDocumentTitle')
+  usePageTitle(title)
+  usePageDescription(data?.seoDescription || data?.description || t('catalogIntroduction'))
+
+  return (
+    <section className="catalog-page product-detail" aria-labelledby="product-title">
+      <Link className="catalog-back" to="/products">{t('catalogBack')}</Link>
+      {data ? <>
+        <header className="catalog-heading">
+          <p className="eyebrow">LDYN</p>
+          <h1 id="product-title">{data.name}</h1>
+          <p className="product-price">{formatVnd(data.price.amount, locale)}</p>
+        </header>
+        <div className="product-information">
+          <p className="product-description">{data.description}</p>
+          <dl className="product-facts">
+            <div><dt>{t('catalogSku')}</dt><dd>{data.sku}</dd></div>
+            {data.categories.length > 0 && <div><dt>{t('catalogCategories')}</dt>
+              <dd><ul>{data.categories.map((category) => <li key={category.id}>{category.name}</li>)}</ul></dd></div>}
+            {data.collections.length > 0 && <div><dt>{t('catalogCollections')}</dt>
+              <dd><ul>{data.collections.map((collection) => <li key={collection.id}>{collection.name}</li>)}</ul></dd></div>}
+          </dl>
+        </div>
+      </> : <div className="catalog-feedback">
+        <h1 id="product-title">{t(notFound ? 'catalogNotFoundTitle' : 'catalogDetailTitle')}</h1>
+        {product.isFetching || product.isPending ? <p role="status">{t('catalogLoading')}</p>
+          : notFound ? <p>{t('catalogNotFoundDescription')}</p>
+            : <>
+              <p role="alert">{t('catalogError')}</p>
+              <button className="catalog-button" onClick={() => void product.refetch()}>{t('catalogRetry')}</button>
+            </>}
+      </div>}
+    </section>
+  )
+}
