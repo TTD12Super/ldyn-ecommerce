@@ -49,7 +49,7 @@ public abstract class AuthPostgresSupport {
     @Autowired protected AuthenticationService service;
     protected static final String PASSWORD = "a customer passphrase1!";
     @BeforeEach void cleanAuthenticationState() {
-        for (String table : new String[]{"external_identities", "auth_challenges", "auth_sessions", "user_credentials", "users"}) {
+        for (String table : new String[]{"role_audit", "user_roles", "external_identities", "auth_challenges", "auth_sessions", "user_credentials", "users"}) {
             jdbc.update("DELETE FROM " + table);
         }
         mailbox.reset(); clock.reset();

@@ -42,7 +42,7 @@ public class SecurityConfiguration {
         return csrf;
     }
     @Bean SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationService service,
-            AuthCookies cookies, AuthProperties properties, CsrfTokenRepository csrf) throws Exception {
+            AuthCookies cookies, AuthProperties properties, CsrfTokenRepository csrf, RoleRepository roles) throws Exception {
         var cors = new CorsConfiguration();
         cors.setAllowedOrigins(properties.allowedOrigins());
         cors.setAllowCredentials(true);
@@ -51,6 +51,9 @@ public class SecurityConfiguration {
         cors.setExposedHeaders(List.of("X-Request-ID"));
         cors.setMaxAge(600L);
         var source = new UrlBasedCorsConfigurationSource();
+        var adminCors = new CorsConfiguration(cors);
+        adminCors.setAllowedMethods(List.of("GET", "POST", "DELETE", "OPTIONS"));
+        source.registerCorsConfiguration("/api/v1/admin/**", adminCors);
         source.registerCorsConfiguration("/**", cors);
         var corsFilter = new CorsFilter(source);
         corsFilter.setCorsProcessor((configuration, request, servletResponse) -> new DefaultCorsProcessor() {
@@ -70,13 +73,14 @@ public class SecurityConfiguration {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(config -> config.csrfTokenRepository(csrf))
                 .addFilter(corsFilter)
-                .addFilterBefore(new SessionAuthenticationFilter(service, cookies, mapper), AnonymousAuthenticationFilter.class)
+                .addFilterBefore(new SessionAuthenticationFilter(service, cookies, mapper, roles), AnonymousAuthenticationFilter.class)
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.GET, "/api/v1/health", "/api/v1/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/logout",
                                 "/api/v1/auth/email-verification/request", "/api/v1/auth/email-verification/confirm",
                                 "/api/v1/auth/password-reset/request", "/api/v1/auth/password-reset/confirm").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/me").authenticated()
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().denyAll())
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint((request, response, exception) -> writeError(request, response, 401,

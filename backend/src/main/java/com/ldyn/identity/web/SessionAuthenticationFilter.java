@@ -9,7 +9,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.util.List;
+import com.ldyn.identity.infrastructure.RoleRepository;
 import org.springframework.dao.DataAccessException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -20,15 +20,17 @@ public class SessionAuthenticationFilter extends OncePerRequestFilter {
     private final AuthenticationService service;
     private final AuthCookies cookies;
     private final ObjectMapper mapper;
-    public SessionAuthenticationFilter(AuthenticationService service, AuthCookies cookies, ObjectMapper mapper) {
-        this.service = service; this.cookies = cookies; this.mapper = mapper;
+    private final RoleRepository roles;
+    public SessionAuthenticationFilter(AuthenticationService service, AuthCookies cookies, ObjectMapper mapper, RoleRepository roles) {
+        this.service = service; this.cookies = cookies; this.mapper = mapper; this.roles = roles;
     }
     @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         try {
             service.authenticate(cookies.read(request)).ifPresent(principal -> {
                 var context = SecurityContextHolder.createEmptyContext();
-                context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of()));
+                context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(principal, null,
+                        roles.roles(principal.userId()).stream().map(com.ldyn.identity.domain.Role::authority).toList()));
                 SecurityContextHolder.setContext(context);
             });
         } catch (DataAccessException exception) {

@@ -42,9 +42,9 @@ class BootstrapIT {
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
         assertThat(flyway.info().all())
                 .filteredOn(info -> info.getVersion() != null)
-                .extracting(info -> info.getVersion().getVersion()).containsExactly("1", "2");
+                .extracting(info -> info.getVersion().getVersion()).containsExactly("1", "2", "3");
 
-        // Task 005 adds only customer authentication tables.
+        // Identity and RBAC tables only; commerce belongs to later tasks.
         try (Connection connection = dataSource.getConnection();
              var tables = connection.getMetaData().getTables(null, "PUBLIC", "%", new String[]{"TABLE"})) {
             List<String> tableNames = new ArrayList<>();
@@ -52,7 +52,7 @@ class BootstrapIT {
                 tableNames.add(tables.getString("TABLE_NAME").toLowerCase());
             }
             assertThat(tableNames).containsExactlyInAnyOrder("flyway_schema_history", "users", "user_credentials",
-                    "auth_sessions", "auth_challenges", "external_identities");
+                    "auth_sessions", "auth_challenges", "external_identities", "roles", "user_roles", "role_audit");
         }
     }
 

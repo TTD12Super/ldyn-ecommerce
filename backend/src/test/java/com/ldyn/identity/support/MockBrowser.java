@@ -32,6 +32,10 @@ public final class MockBrowser {
         if (response.getStatus() != 200) throw new AssertionError("CSRF bootstrap failed: " + response.getStatus());
         csrf = mapper.readTree(response.getContentAsString()).get("token").asText();
     }
+    public MockHttpServletResponse deletePath(String path) throws Exception {
+        refreshCsrf();
+        return send(delete(path).header("X-CSRF-TOKEN", csrf));
+    }
     public MockHttpServletResponse send(MockHttpServletRequestBuilder request) throws Exception {
         request.header("X-Request-ID", "auth-contract-test");
         if (!jar.isEmpty()) request.cookie(jar.values().toArray(Cookie[]::new));
