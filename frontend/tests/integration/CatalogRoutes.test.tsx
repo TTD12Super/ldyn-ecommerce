@@ -1,0 +1,187 @@
+import { QueryClient } from '@tanstack/react-query'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AppProviders } from '../../src/app/providers/AppProviders'
+import { AppRoutes } from '../../src/app/router/AppRoutes'
+import type { ProductDetail, ProductPage } from '../../src/features/catalog/api'
+import { createAppI18n } from '../../src/i18n'
+
+const product: ProductDetail = {
+  id: 'catalog-fixture', sku: 'TEST-001', slug: 'test-piece', status: 'PUBLISHED',
+  name: 'Sản phẩm thử nghiệm', description: 'Mô tả thử nghiệm bằng tiếng Việt.',
+  price: { amount: 12500000, currency: 'VND' },
+  seoTitle: 'Tên SEO thử nghiệm', seoDescription: 'Mô tả SEO thử nghiệm.',
+  categories: [{ id: 'category-fixture', slug: 'test-category', name: 'Danh mục thử nghiệm', description: '' }],
+  collections: [{ id: 'collection-fixture', slug: 'test-collection', name: 'Bộ sưu tập thử nghiệm', description: '' }],
+}
+
+function page(items: ProductDetail[] = [product], currentPage = 0, totalElements = items.length): ProductPage {
+  return { items, page: currentPage, size: 20, totalElements, totalPages: Math.ceil(totalElements / 20) }
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+function renderCatalog(path = '/products', client = new QueryClient()) {
+  return render(<AppProviders i18nInstance={createAppI18n()} queryClient={client}>
+    <MemoryRouter initialEntries={[path]}><AppRoutes /></MemoryRouter>
+  </AppProviders>)
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('catalog routes with router, Query and i18n providers', () => {
+  it('connects the home entry point to a loading and then empty catalog', async () => {
+    let respond: ((response: Response) => void) | undefined
+    const fetch = vi.fn(() => new Promise<Response>((resolve) => { respond = resolve }))
+    vi.stubGlobal('fetch', fetch)
+    const user = userEvent.setup()
+    renderCatalog('/')
+    await user.click(screen.getByRole('link', { name: 'Xem sản phẩm' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Sản phẩm' })).toBeVisible()
+    expect(screen.getByRole('status')).toHaveTextContent('Đang tải sản phẩm…')
+    expect(document.title).toBe('Sản phẩm — LDYN')
+    act(() => { respond?.(json(page([]))) })
+    expect(await screen.findByRole('heading', { name: 'Chưa có sản phẩm' })).toBeVisible()
+    expect(screen.queryByRole('navigation', { name: 'Phân trang sản phẩm' })).not.toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledWith('/api/v1/products?locale=vi&page=0&size=20&sort=createdAt%2Cdesc',
+      expect.objectContaining({ credentials: 'include', cache: 'no-store', signal: expect.any(AbortSignal) as AbortSignal }))
+  })
+
+  it('retries a failed list request without showing backend error internals', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(json({ message: 'internal database detail' }, 503))
+      .mockResolvedValueOnce(json(page())))
+    const user = userEvent.setup()
+    renderCatalog()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không thể tải sản phẩm. Vui lòng thử lại.')
+    expect(screen.queryByText('internal database detail')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Thử lại' }))
+    expect(await screen.findByRole('link', { name: product.name })).toHaveAttribute('href', '/products/test-piece')
+  })
+
+  it('requests pagination and supports keyboard activation of the next page', async () => {
+    const fetch = vi.fn().mockImplementation((url: string) => {
+      const currentPage = Number(new URL(url, 'http://localhost').searchParams.get('page'))
+      return Promise.resolve(json(page([{ ...product, name: `Sản phẩm trang ${currentPage + 1}` }], currentPage, 21)))
+    })
+    vi.stubGlobal('fetch', fetch)
+    const user = userEvent.setup()
+    renderCatalog()
+    expect(await screen.findByRole('link', { name: 'Sản phẩm trang 1' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Trang trước' })).toBeDisabled()
+    screen.getByRole('button', { name: 'Trang sau' }).focus()
+    await user.keyboard('{Enter}')
+    expect(await screen.findByRole('link', { name: 'Sản phẩm trang 2' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Trang sau' })).toBeDisabled()
+    expect(screen.getByText('Trang 2')).toBeVisible()
+    expect(fetch).toHaveBeenLastCalledWith(expect.stringContaining('page=1'), expect.any(Object))
+    await user.click(screen.getByRole('button', { name: 'Trang trước' }))
+    expect(await screen.findByRole('link', { name: 'Sản phẩm trang 1' })).toBeVisible()
+  })
+
+  it('recovers from an empty page after products have been archived', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(page([], 2, 0))))
+    renderCatalog('/products?page=2')
+    expect(await screen.findByRole('heading', { name: 'Trang này chưa có sản phẩm' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Trang trước' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Trang sau' })).toBeDisabled()
+  })
+
+  it('switches list and detail API locale, displays VND and exposes translated associations and SEO', async () => {
+    const fetch = vi.fn().mockImplementation((url: string) => {
+      const parsed = new URL(url, 'http://localhost')
+      const data = parsed.searchParams.get('locale') === 'en'
+        ? { ...product, name: 'Test piece', description: 'English test description.', seoTitle: 'Test SEO title', seoDescription: 'English SEO description.' }
+        : product
+      return Promise.resolve(json(parsed.pathname.endsWith('/test-piece') ? data : page([data])))
+    })
+    vi.stubGlobal('fetch', fetch)
+    const user = userEvent.setup()
+    renderCatalog()
+    expect(await screen.findByRole('link', { name: product.name })).toBeVisible()
+    expect(screen.getByText(/12\.500\.000\sVND/)).toBeVisible()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Ngôn ngữ' }), 'en')
+    expect(await screen.findByRole('link', { name: 'Test piece' })).toBeVisible()
+    expect(screen.queryByRole('link', { name: product.name })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Test piece' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Test piece' })).toBeVisible()
+    expect(screen.getByText(/VND\s12,500,000/)).toBeVisible()
+    expect(screen.getByText('English test description.')).toBeVisible()
+    expect(screen.getByText('Danh mục thử nghiệm')).toBeVisible()
+    expect(screen.getByText('Bộ sưu tập thử nghiệm')).toBeVisible()
+    expect(document.title).toBe('Test SEO title — LDYN')
+    expect(document.querySelector('meta[name="description"]')).toHaveAttribute('content', 'English SEO description.')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'vi')
+    expect(await screen.findByRole('heading', { name: product.name })).toBeVisible()
+    expect(document.title).toBe('Tên SEO thử nghiệm — LDYN')
+    expect(document.querySelector('meta[name="description"]')).toHaveAttribute('content', 'Mô tả SEO thử nghiệm.')
+    expect(fetch).toHaveBeenCalledWith('/api/v1/products/test-piece?locale=en', expect.any(Object))
+  })
+
+  it('shows a stable not-found page for unknown, draft or archived public slugs', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ code: 'PRODUCT_NOT_FOUND' }, 404)))
+    renderCatalog('/products/unavailable')
+    expect(await screen.findByRole('heading', { name: 'Không tìm thấy sản phẩm' })).toBeVisible()
+    expect(document.title).toBe('Không tìm thấy sản phẩm — LDYN')
+    expect(screen.getByRole('link', { name: 'Về danh sách sản phẩm' })).toHaveAttribute('href', '/products')
+    expect(screen.queryByRole('button', { name: 'Thử lại' })).not.toBeInTheDocument()
+  })
+
+  it('shows a detail loading state and retries a network failure', async () => {
+    let rejectRequest: ((reason: Error) => void) | undefined
+    vi.stubGlobal('fetch', vi.fn()
+      .mockImplementationOnce(() => new Promise<Response>((_resolve, reject) => { rejectRequest = reject }))
+      .mockResolvedValueOnce(json({ ...product, seoTitle: null, seoDescription: null })))
+    const user = userEvent.setup()
+    renderCatalog('/products/test-piece')
+    expect(screen.getByRole('status')).toHaveTextContent('Đang tải sản phẩm…')
+    act(() => { rejectRequest?.(new Error('network unavailable')) })
+    expect(await screen.findByRole('alert')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Thử lại' }))
+    expect(await screen.findByRole('heading', { name: product.name })).toBeVisible()
+    expect(document.title).toBe(`${product.name} — LDYN`)
+    expect(document.querySelector('meta[name="description"]')).toHaveAttribute('content', product.description)
+  })
+
+  it('hides cached product content until a fresh visibility check succeeds', async () => {
+    const client = new QueryClient()
+    client.setQueryData(['catalog-product', 'test-piece', 'vi'], product)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ code: 'PRODUCT_NOT_FOUND' }, 404)))
+    renderCatalog('/products/test-piece', client)
+    expect(screen.queryByRole('heading', { name: product.name })).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Không tìm thấy sản phẩm' })).toBeVisible()
+  })
+
+  it('refetches the list when returning from a product that has since been archived', async () => {
+    let archived = false
+    const fetch = vi.fn().mockImplementation((url: string) => Promise.resolve(json(
+      new URL(url, 'http://localhost').pathname.endsWith('/test-piece') ? product : page(archived ? [] : [product]),
+    )))
+    vi.stubGlobal('fetch', fetch)
+    const user = userEvent.setup()
+    renderCatalog()
+    await user.click(await screen.findByRole('link', { name: product.name }))
+    expect(await screen.findByRole('heading', { name: product.name })).toBeVisible()
+    archived = true
+    await user.click(screen.getByRole('link', { name: 'Về danh sách sản phẩm' }))
+    expect(await screen.findByRole('heading', { name: 'Chưa có sản phẩm' })).toBeVisible()
+    expect(screen.queryByRole('link', { name: product.name })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Trang chủ' }))
+    await waitFor(() => expect(document.querySelector('meta[name="description"]')).not.toBeInTheDocument())
+  })
+
+  it.each([
+    { ...product, status: 'DRAFT' },
+    { ...product, price: { amount: 12500000, currency: 'USD' } },
+    { ...product, price: { amount: 1.5, currency: 'VND' } },
+  ])('fails safely on an invalid public product response', async (invalidProduct) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ ...page(), items: [invalidProduct] })))
+    renderCatalog()
+    expect(await screen.findByRole('alert')).toBeVisible()
+    expect(screen.queryByRole('link', { name: product.name })).not.toBeInTheDocument()
+  })
+})

@@ -52,7 +52,7 @@ public class SecurityConfiguration {
         cors.setMaxAge(600L);
         var source = new UrlBasedCorsConfigurationSource();
         var adminCors = new CorsConfiguration(cors);
-        adminCors.setAllowedMethods(List.of("GET", "POST", "DELETE", "OPTIONS"));
+        adminCors.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         source.registerCorsConfiguration("/api/v1/admin/**", adminCors);
         source.registerCorsConfiguration("/**", cors);
         var corsFilter = new CorsFilter(source);
@@ -76,6 +76,9 @@ public class SecurityConfiguration {
                 .addFilterBefore(new SessionAuthenticationFilter(service, cookies, mapper, roles), AnonymousAuthenticationFilter.class)
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.GET, "/api/v1/health", "/api/v1/auth/csrf").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/products", "/api/v1/products/{slug}",
+                                "/api/v1/categories", "/api/v1/categories/{slug}",
+                                "/api/v1/collections", "/api/v1/collections/{slug}").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/logout",
                                 "/api/v1/auth/email-verification/request", "/api/v1/auth/email-verification/confirm",
                                 "/api/v1/auth/password-reset/request", "/api/v1/auth/password-reset/confirm").permitAll()

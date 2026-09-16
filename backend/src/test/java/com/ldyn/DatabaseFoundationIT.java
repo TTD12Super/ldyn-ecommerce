@@ -63,12 +63,14 @@ class DatabaseFoundationIT {
                 "SELECT table_name FROM information_schema.tables "
                         + "WHERE table_schema = 'public' ORDER BY table_name",
                 String.class);
-        assertThat(tables).containsExactly("auth_challenges", "auth_sessions", "external_identities",
-                "flyway_schema_history", "role_audit", "roles", "user_credentials", "user_roles", "users");
+        assertThat(tables).containsExactly("auth_challenges", "auth_sessions", "categories", "category_translations",
+                "collection_translations", "collections", "external_identities", "flyway_schema_history",
+                "product_categories", "product_collections", "product_translations", "products",
+                "role_audit", "roles", "user_credentials", "user_roles", "users");
 
         List<Map<String, Object>> history = jdbc.queryForList(
                 "SELECT version, description, success FROM flyway_schema_history ORDER BY installed_rank");
-        assertThat(history).hasSize(3);
+        assertThat(history).hasSize(4);
         assertThat(history.getFirst()).satisfies(row -> {
             assertThat(row.get("version").toString()).isEqualTo("1");
             assertThat(row.get("description")).isEqualTo("initial identity");
