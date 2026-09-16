@@ -1,6 +1,7 @@
 package com.ldyn.catalog.web;
 
 import com.ldyn.catalog.application.CatalogService;
+import com.ldyn.gemology.application.GemologyService;
 import com.ldyn.catalog.domain.CatalogPage;
 import com.ldyn.catalog.domain.CatalogRules;
 import com.ldyn.catalog.domain.TaxonomyKind;
@@ -19,8 +20,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1")
 public class CatalogController {
     private final CatalogService service;
+    private final GemologyService gemology;
 
-    public CatalogController(CatalogService service) { this.service = service; }
+    public CatalogController(CatalogService service, GemologyService gemology) {
+        this.service = service; this.gemology = gemology;
+    }
 
     @GetMapping("/products")
     public PageResponse<PublicProductSummary> products(
@@ -35,7 +39,8 @@ public class CatalogController {
     @GetMapping("/products/{slug}")
     public PublicProductResponse product(@PathVariable String slug,
             @RequestParam(defaultValue = "vi") String locale) {
-        return PublicProductResponse.from(service.publicProduct(slug, CatalogRules.locale(locale)));
+        var product = service.publicProduct(slug, CatalogRules.locale(locale));
+        return PublicProductResponse.from(product, gemology.details(product.product().product().id()));
     }
 
     @GetMapping("/categories")

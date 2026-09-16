@@ -25,9 +25,9 @@ class CatalogPersistenceIT extends CatalogPostgresSupport {
     @Autowired DataSource dataSource;
     @Autowired CatalogRepository catalog;
 
-    @Test void emptyPostgresMigratesToV4WithValidationNumericMoneyAndRequiredIndexes() {
+    @Test void emptyPostgresMigratesWithValidationNumericMoneyAndRequiredIndexes() {
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("4");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("5");
         assertThat(entityManagers.getProperties()).containsEntry("hibernate.hbm2ddl.auto", "validate");
         assertThat(jdbc.queryForList("SELECT table_name FROM information_schema.tables WHERE table_schema='public'", String.class))
                 .contains("products", "product_translations", "categories", "category_translations",
@@ -52,7 +52,7 @@ class CatalogPersistenceIT extends CatalogPostgresSupport {
         try {
             jdbc.update("INSERT INTO " + schema + ".users(id,email,email_verified) VALUES(?,'catalog-upgrade@example.com',true)", user);
             jdbc.update("INSERT INTO " + schema + ".user_roles(user_id,role_code,assigned_at) VALUES(?,'ADMIN',CURRENT_TIMESTAMP)", user);
-            var upgrade = Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load();
+            var upgrade = Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).target("4").load();
             assertThat(upgrade.migrate().migrationsExecuted).isEqualTo(1);
             assertThat(upgrade.migrate().migrationsExecuted).isZero();
             assertThat(upgrade.validateWithResult().validationSuccessful).isTrue();

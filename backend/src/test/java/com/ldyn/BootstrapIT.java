@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-class BootstrapIT {
+class BootstrapIT extends com.ldyn.support.PostgresBootstrapSupport {
 
     @Autowired private ApplicationContext context;
     @Autowired private Environment environment;
@@ -42,11 +42,11 @@ class BootstrapIT {
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
         assertThat(flyway.info().all())
                 .filteredOn(info -> info.getVersion() != null)
-                .extracting(info -> info.getVersion().getVersion()).containsExactly("1", "2", "3", "4");
+                .extracting(info -> info.getVersion().getVersion()).containsExactly("1", "2", "3", "4", "5");
 
-        // Only the identity, RBAC and Task 007 catalog tables are present.
+        // Only the identity, RBAC, catalog and Task 008 attribute tables are present.
         try (Connection connection = dataSource.getConnection();
-             var tables = connection.getMetaData().getTables(null, "PUBLIC", "%", new String[]{"TABLE"})) {
+             var tables = connection.getMetaData().getTables(null, "public", "%", new String[]{"TABLE"})) {
             List<String> tableNames = new ArrayList<>();
             while (tables.next()) {
                 tableNames.add(tables.getString("TABLE_NAME").toLowerCase());
@@ -54,7 +54,8 @@ class BootstrapIT {
             assertThat(tableNames).containsExactlyInAnyOrder("flyway_schema_history", "users", "user_credentials",
                     "auth_sessions", "auth_challenges", "external_identities", "roles", "user_roles", "role_audit",
                     "products", "product_translations", "categories", "category_translations",
-                    "collections", "collection_translations", "product_categories", "product_collections");
+                    "collections", "collection_translations", "product_categories", "product_collections",
+                    "gemological_profiles", "jewelry_attributes");
         }
     }
 

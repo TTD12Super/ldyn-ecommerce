@@ -21,6 +21,15 @@ public class CatalogService {
     private final Clock clock;
     public CatalogService(CatalogRepository repository, Clock clock) { this.repository = repository; this.clock = clock; }
 
+    /** Product-owned modules join this lock so edits and publication are serialized. */
+    @Transactional
+    public void requireEditableProduct(UUID id) {
+        requiredProduct(id, true).status().requireEditable();
+    }
+
+    @Transactional(readOnly = true)
+    public void requireProduct(UUID id) { requiredProduct(id, false); }
+
     @Transactional
     public AdminProduct createProduct(ProductInput input) {
         requireReferences(input);

@@ -67,3 +67,11 @@ Product pages should distinguish:
 - optional educational explanation.
 
 Do not present marketing claims as laboratory facts.
+
+## Implemented Task 008 contract
+
+See [the gemology implementation guide](../backend/GEMOLOGY.md) for the V5
+schema, canonical units, controlled values, bounded numeric JSONB extensions,
+ADMIN replacement API and customer-safe product-detail representation.
+This implementation retains Task 007 DRAFT-only edits and published-only
+visibility. Media/certificate verification and advanced filtering remain later tasks.
