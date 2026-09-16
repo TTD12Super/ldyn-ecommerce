@@ -29,6 +29,7 @@ public class CustomerRepository {
         UUID id = UUID.randomUUID();
         jdbc.update("INSERT INTO users(id,email,status,created_at,updated_at,email_verified) VALUES(?,?,'ACTIVE',?,?,false)",
                 id, email, Timestamp.from(now), Timestamp.from(now));
+        jdbc.update("INSERT INTO user_roles(user_id,role_code,assigned_at) VALUES(?,'USER',?)", id, Timestamp.from(now));
         return new Customer(id, email, false, UserStatus.ACTIVE, now);
     }
     public void verify(UUID id, Instant now) {

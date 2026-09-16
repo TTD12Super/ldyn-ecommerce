@@ -1,4 +1,10 @@
 const vi = {
+  adminDocumentTitle: 'Quản trị — LDYN',
+  adminLoading: 'Đang kiểm tra quyền truy cập…',
+  adminSignInRequired: 'Vui lòng đăng nhập để tiếp tục',
+  adminDenied: 'Bạn không có quyền truy cập trang quản trị',
+  adminUnavailable: 'Không thể kiểm tra quyền truy cập. Vui lòng thử lại sau.',
+  adminSignedIn: 'Đăng nhập với: {{email}}',
   homeDocumentTitle: 'LDYN — Đá quý & trang sức ngọc',
   notFoundDocumentTitle: 'Không tìm thấy trang — LDYN',
   siteDescription: 'Đá quý & trang sức ngọc',
@@ -15,6 +21,12 @@ const vi = {
 }
 
 const en: Record<keyof typeof vi, string> = {
+  adminDocumentTitle: 'Admin — LDYN',
+  adminLoading: 'Checking access…',
+  adminSignInRequired: 'Please sign in to continue',
+  adminDenied: 'You do not have access to the admin page',
+  adminUnavailable: 'Unable to check access. Please try again later.',
+  adminSignedIn: 'Signed in as: {{email}}',
   homeDocumentTitle: 'LDYN — Gemstones & jade jewelry',
   notFoundDocumentTitle: 'Page not found — LDYN',
   siteDescription: 'Gemstones & jade jewelry',
