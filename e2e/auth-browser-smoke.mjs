@@ -7,7 +7,7 @@ const input = createInterface({ input: process.stdin });
 const lines = input[Symbol.asyncIterator]();
 const baseURL = process.argv[2];
 const email = 'browser@example.com';
-const password = 'browser customer passphrase';
+const password = 'browser customer passphrase1!';
 function ensure(condition, message) {
   if (!condition) throw new Error(message);
 }
@@ -60,7 +60,7 @@ try {
   ensure(Object.keys(profile.body).sort().join(',') === 'createdAt,email,emailVerified,id', 'Profile exposes unexpected fields');
   ensure((await api('POST', '/api/v1/auth/password-reset/request', { email })).status === 202, 'Reset request must succeed');
   const reset = await challenge('RESET_PASSWORD');
-  const replacement = 'replacement browser passphrase';
+  const replacement = 'replacement browser passphrase2!';
   ensure((await api('POST', '/api/v1/auth/password-reset/confirm', { token: reset, newPassword: replacement })).status === 204, 'Reset must succeed');
   ensure((await api('POST', '/api/v1/auth/login', { email, password })).status === 401, 'Old password still works');
   const replay = await browser.newContext();

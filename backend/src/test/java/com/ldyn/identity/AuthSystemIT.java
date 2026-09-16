@@ -43,7 +43,7 @@ class AuthSystemIT extends AuthPostgresSupport {
             String oldCookie = cookies.getCookieStore().getCookies().stream().filter(c -> c.getName().equals("LDYN_SESSION")).findFirst().orElseThrow().getValue();
             assertThat(post(client, "/api/v1/auth/password-reset/request", Map.of("email", email)).statusCode()).isEqualTo(202);
             String reset = mailbox.token(email, ChallengePurpose.RESET_PASSWORD);
-            String replacement = "the replacement passphrase";
+            String replacement = "the replacement passphrase3!";
             assertThat(post(client, "/api/v1/auth/password-reset/confirm", Map.of("token", reset, "newPassword", replacement)).statusCode()).isEqualTo(204);
             assertThat(get(client, "/api/v1/users/me").statusCode()).isEqualTo(401);
             try (var replay = HttpClient.newHttpClient()) {

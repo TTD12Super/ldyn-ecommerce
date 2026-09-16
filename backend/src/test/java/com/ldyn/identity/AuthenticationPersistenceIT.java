@@ -53,7 +53,7 @@ class AuthenticationPersistenceIT extends AuthPostgresSupport {
         String reset = mailbox.token(email, ChallengePurpose.RESET_PASSWORD);
         assertThat(jdbc.queryForObject("SELECT token_hash FROM auth_challenges WHERE purpose = 'RESET_PASSWORD'", String.class))
                 .isEqualTo(secrets.hash(reset));
-        service.resetPassword(reset, "a replacement passphrase");
+        service.resetPassword(reset, "a replacement passphrase4!");
         assertThat(service.authenticate(grant.secret())).isEmpty();
         assertThat(jdbc.queryForObject("SELECT consumed_at IS NOT NULL FROM auth_challenges WHERE token_hash = ?", Boolean.class, secrets.hash(reset))).isTrue();
         assertThat(jdbc.queryForObject("SELECT revoked_at IS NOT NULL FROM auth_sessions WHERE token_hash = ?", Boolean.class, secrets.hash(grant.secret()))).isTrue();
@@ -109,7 +109,7 @@ class AuthenticationPersistenceIT extends AuthPostgresSupport {
                 barrier.await();
                 try { return service.login(email, PASSWORD, null).secret(); } catch (AuthFailure expected) { return null; }
             });
-            var reset = executor.submit(() -> { barrier.await(); service.resetPassword(token, "replacement passphrase"); return true; });
+            var reset = executor.submit(() -> { barrier.await(); service.resetPassword(token, "replacement passphrase5!"); return true; });
             assertThat(reset.get()).isTrue();
             String possibleSession = login.get();
             assertThat(service.authenticate(possibleSession)).isEmpty();

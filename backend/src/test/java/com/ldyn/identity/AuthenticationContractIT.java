@@ -95,7 +95,7 @@ class AuthenticationContractIT extends AuthPostgresSupport {
         String first = mailbox.token(email, ChallengePurpose.RESET_PASSWORD);
         client.postJson("/api/v1/auth/password-reset/request", Map.of("email", email));
         String token = mailbox.token(email, ChallengePurpose.RESET_PASSWORD);
-        String newPassword = "another secure passphrase";
+        String newPassword = "another secure passphrase2!";
         error(client.postJson("/api/v1/auth/password-reset/confirm", Map.of("token", first, "newPassword", newPassword)), 400, "INVALID_CHALLENGE");
         error(client.postJson("/api/v1/auth/password-reset/confirm", Map.of("token", "x".repeat(43), "newPassword", newPassword)), 400, "INVALID_CHALLENGE");
         error(client.postJson("/api/v1/auth/password-reset/confirm", Map.of("token", token, "newPassword", "short")), 400, "VALIDATION_FAILED");
