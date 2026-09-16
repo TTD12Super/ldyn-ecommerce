@@ -58,9 +58,10 @@ Gmail, Outlook and other valid domains are supported; there is no Gmail-only rul
 A unique database email constraint plus normalization check remains authoritative.
 Concurrent duplicate inserts roll back and produce the same sanitized conflict.
 
-Passwords accept 15–128 Unicode code points (up to 256 UTF-16 units at the DTO
-boundary). Spaces and password-manager values work; no composition rules or
-truncation. Login does not impose the current registration minimum on legacy
+Passwords accept 8–128 Unicode code points (up to 256 UTF-16 units at the DTO
+boundary) and must include at least one number and one special character. Spaces
+are allowed but do not count as the special character. Values are never silently
+truncated. Login does not impose the current registration minimum on legacy
 passwords. Passwords use Spring Security `Argon2PasswordEncoder`: Argon2id,
 32 MiB memory, 3 iterations, parallelism 1, 16-byte random salt, 32-byte hash.
 Bouncy Castle 1.84 is the sole new runtime dependency required by this encoder.

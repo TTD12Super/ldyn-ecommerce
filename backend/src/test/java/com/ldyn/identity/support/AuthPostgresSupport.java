@@ -47,7 +47,7 @@ public abstract class AuthPostgresSupport {
     @Autowired protected MutableClock clock;
     @Autowired protected TestMailbox mailbox;
     @Autowired protected AuthenticationService service;
-    protected static final String PASSWORD = "a customer passphrase";
+    protected static final String PASSWORD = "a customer passphrase1!";
     @BeforeEach void cleanAuthenticationState() {
         for (String table : new String[]{"external_identities", "auth_challenges", "auth_sessions", "user_credentials", "users"}) {
             jdbc.update("DELETE FROM " + table);

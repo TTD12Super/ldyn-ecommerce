@@ -134,7 +134,7 @@ public class AuthenticationService {
     }
     private static void requirePassword(String password) {
         if (!PasswordPolicy.accepts(password)) {
-            throw new AuthFailure(400, "VALIDATION_FAILED", "Password must contain 15 to 128 characters");
+            throw new AuthFailure(400, "VALIDATION_FAILED", PasswordPolicy.INVALID_MESSAGE);
         }
     }
 }
