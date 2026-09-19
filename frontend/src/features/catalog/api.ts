@@ -9,6 +9,22 @@ export interface ProductSummary {
   status: 'PUBLISHED'
   name: string
   price: { amount: number; currency: 'VND' }
+  primaryMedia?: ProductMedia | null
+}
+
+export interface ProductMedia {
+  id?: string
+  url: string
+  kind: 'IMAGE' | 'VIDEO'
+  sort_order?: number
+  is_primary?: boolean
+  alt_text?: string | null
+  content_type?: string
+}
+
+export interface ProductCertificate {
+  id: string
+  metadata?: { laboratory: string; reportNumber: string; issueDate: string | null; verificationUrl: string | null; verificationReference: string | null; reportedSnapshot: unknown; publiclyVisible: boolean }
 }
 
 export interface CatalogGroup {
@@ -26,6 +42,8 @@ export interface ProductDetail extends ProductSummary {
   seoDescription: string | null
   categories: CatalogGroup[]
   collections: CatalogGroup[]
+  media?: ProductMedia[]
+  certificates?: ProductCertificate[]
 }
 
 export interface ProductPage {
@@ -56,6 +74,11 @@ function isProduct(value: unknown): value is ProductSummary {
     && isRecord(value.price) && value.price.currency === 'VND'
     && typeof value.price.amount === 'number' && Number.isSafeInteger(value.price.amount)
     && value.price.amount > 0
+}
+
+function isMedia(value: unknown): value is ProductMedia {
+  return isRecord(value) && typeof value.url === 'string' && /^\/api\/v1\/assets\/[0-9a-f-]+$/.test(value.url)
+    && (value.kind === 'IMAGE' || value.kind === 'VIDEO')
 }
 
 function isGroup(value: unknown): value is CatalogGroup {
@@ -95,6 +118,7 @@ export async function loadProduct(slug: string, locale: CatalogLocale, signal: A
     || !('seoDescription' in data) || !isOptionalText(data.seoDescription)
     || !('categories' in data) || !Array.isArray(data.categories) || !data.categories.every(isGroup)
     || !('collections' in data) || !Array.isArray(data.collections) || !data.collections.every(isGroup)
+    || ('media' in data && (!Array.isArray(data.media) || !data.media.every(isMedia)))
     || !isGemology('gemology' in data ? data.gemology : undefined)
     || !isJewelry('jewelry' in data ? data.jewelry : undefined)) {
     throw new CatalogRequestError(502)

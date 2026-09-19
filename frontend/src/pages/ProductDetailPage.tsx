@@ -42,6 +42,19 @@ export function ProductDetailPage() {
               <dd><ul>{data.collections.map((collection) => <li key={collection.id}>{collection.name}</li>)}</ul></dd></div>}
           </dl>
         </div>
+        {data.media && data.media.length > 0 && <section className="product-media" aria-labelledby="media-title">
+          <h2 id="media-title">{t('catalogMediaTitle')}</h2>
+          <div className="product-gallery">
+            {data.media.map((item, index) => item.kind === 'VIDEO'
+              ? <video key={item.id ?? item.url} controls preload="metadata" src={item.url} aria-label={item.alt_text ?? `${data.name} ${index + 1}`} />
+              : <img key={item.id ?? item.url} src={item.url} alt={item.alt_text ?? data.name} loading={index === 0 ? 'eager' : 'lazy'} />)}
+          </div>
+        </section>}
+        {data.certificates && data.certificates.length > 0 && <section className="certificate-summary" aria-labelledby="certificate-title">
+          <h2 id="certificate-title">{t('catalogCertificateTitle')}</h2>
+          <p className="gemology-source">{t('catalogCertificateNote')}</p>
+          <ul>{data.certificates.map((certificate) => <li key={certificate.id}>{certificate.metadata?.laboratory} — {certificate.metadata?.reportNumber}</li>)}</ul>
+        </section>}
         <GemologyDetails gemology={data.gemology} jewelry={data.jewelry} />
       </> : <div className="catalog-feedback">
         <h1 id="product-title">{t(notFound ? 'catalogNotFoundTitle' : 'catalogDetailTitle')}</h1>
