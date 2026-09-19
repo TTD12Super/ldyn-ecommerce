@@ -78,7 +78,7 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/v1/health", "/api/v1/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/products", "/api/v1/products/{slug}",
                                 "/api/v1/categories", "/api/v1/categories/{slug}",
-                                "/api/v1/collections", "/api/v1/collections/{slug}").permitAll()
+                                "/api/v1/collections", "/api/v1/collections/{slug}", "/api/v1/assets/{id}").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/logout",
                                 "/api/v1/auth/email-verification/request", "/api/v1/auth/email-verification/confirm",
                                 "/api/v1/auth/password-reset/request", "/api/v1/auth/password-reset/confirm").permitAll()

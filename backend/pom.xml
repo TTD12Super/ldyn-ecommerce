@@ -18,6 +18,12 @@
     <java.version>21</java.version>
   </properties>
   <dependencies>
+    <!-- Structural PDF validation; no rendering or external resource fetching. -->
+    <dependency>
+      <groupId>org.apache.pdfbox</groupId>
+      <artifactId>pdfbox</artifactId>
+      <version>3.0.8</version>
+    </dependency>
     <!-- Spring Security Argon2id requires Bouncy Castle. -->
     <dependency>
       <groupId>org.bouncycastle</groupId>
