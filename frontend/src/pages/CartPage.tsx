@@ -14,15 +14,16 @@ export function CartPage() {
   const clear = useMutation({ mutationFn: clearCart, onSuccess: refresh })
   if (cart.isPending) return <section className="shopping-page"><p role="status">{t('shoppingLoading')}</p></section>
   if (cart.isError) return <section className="shopping-page"><h1>{t('cartTitle')}</h1><p role="alert">{cart.error instanceof ShoppingRequestError && cart.error.status === 401 ? t('shoppingSignIn') : t('shoppingError')}</p></section>
-  return <section className="shopping-page" aria-labelledby="cart-title"><h1 id="cart-title">{t('cartTitle')}</h1>
-    {cart.data.items.length === 0 ? <p>{t('cartEmpty')}</p> : <>
-      <ul className="shopping-list">{cart.data.items.map(item => <li key={item.productId} className="shopping-item">
+  return <section className="shopping-page" aria-labelledby="cart-title"><div className="breadcrumb"><span>{t('homeLink')}</span><span aria-hidden="true">/</span><span>{t('cartTitle')}</span></div><div className="shopping-heading"><div><p className="eyebrow"><span aria-hidden="true">✦</span> LDYN / 04</p><h1 id="cart-title">{t('cartTitle')}</h1></div><p>{t('cartAuthorityNote')}</p></div>
+    {cart.data.items.length === 0 ? <div className="empty-state shopping-empty"><span className="empty-mark" aria-hidden="true">◇</span><p>{t('cartEmpty')}</p><Link className="button button-secondary" to="/products">{t('catalogExplore')}</Link></div> : <>
+      <div className="shopping-layout"><ul className="shopping-list">{cart.data.items.map(item => <li key={item.productId} className="shopping-item">
         {item.primaryMedia?.kind === 'IMAGE' && <img src={item.primaryMedia.url} alt={item.primaryMedia.alt_text ?? item.name ?? item.sku} />}
-        <div><h2><Link to={`/products/${item.slug}`}>{item.name ?? item.sku}</Link></h2><p>{formatVnd(item.price.amount, locale)} · {t(`availability_${item.availability}`)}</p>
+        <div><div className="shopping-item-header"><p className="eyebrow">{item.sku}</p><span className={`availability availability-${item.availability.toLowerCase()}`}>{t(`availability_${item.availability}`)}</span></div><h2><Link to={`/products/${item.slug}`}>{item.name ?? item.sku}</Link></h2><p className="shopping-price">{formatVnd(item.price.amount, locale)}</p>
+          {item.availability !== 'AVAILABLE' && <p className="shopping-warning" role="status">{t('shoppingUnavailable')}</p>}
           <label>{t('cartQuantity')}<input type="number" min="1" max="99" value={item.quantity} onChange={event => update.mutate({ id: item.productId, quantity: Number(event.currentTarget.value) })} /></label>
-          <p>{t('cartLineTotal')}: {formatVnd(item.lineTotal.amount, locale)}</p><button className="catalog-button" type="button" onClick={() => remove.mutate(item.productId)}>{t('cartRemove')}</button>
+          <p className="shopping-line-total">{t('cartLineTotal')}: <strong>{formatVnd(item.lineTotal.amount, locale)}</strong></p><button className="text-button" type="button" onClick={() => remove.mutate(item.productId)}>{t('cartRemove')}</button>
         </div></li>)}</ul>
-      <p className="shopping-total">{t('cartTotal')}: {formatVnd(cart.data.total.amount, locale)}</p><button className="catalog-button" type="button" onClick={() => clear.mutate()}>{t('cartClear')}</button>
+      <aside className="shopping-summary"><p className="eyebrow">{t('cartSummaryLabel')}</p><p>{t('cartTotal')}</p><strong>{formatVnd(cart.data.total.amount, locale)}</strong><small>{t('cartNoReservation')}</small><button className="button button-secondary" type="button" onClick={() => clear.mutate()}>{t('cartClear')}</button></aside></div>
     </>}
   </section>
 }

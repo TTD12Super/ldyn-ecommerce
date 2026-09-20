@@ -34,17 +34,17 @@ export function ProductsPage() {
 
   return (
     <section className="catalog-page" aria-labelledby="catalog-title">
-      <header className="catalog-heading">
-        <p className="eyebrow">LDYN</p>
-        <h1 id="catalog-title">{t('catalogTitle')}</h1>
+      <div className="breadcrumb"><span>{t('homeLink')}</span><span aria-hidden="true">/</span><span>{t('catalogTitle')}</span></div>
+      <header className="catalog-heading catalog-heading-wide">
+        <div><p className="eyebrow"><span aria-hidden="true">✦</span> LDYN / 02</p><h1 id="catalog-title">{t('catalogTitle')}</h1></div>
         <p>{t('catalogIntroduction')}</p>
       </header>
-      <div className="discovery-bar">
-        <label>{t('catalogSearch')}
+      <div className="discovery-bar discovery-toolbar">
+        <label className="search-field"><span className="field-label">{t('catalogSearch')}</span>
           <input type="search" maxLength={120} value={searchParams.get('q') ?? ''}
             onChange={(event) => update('q', event.currentTarget.value)} />
         </label>
-        <label>{t('catalogSort')}
+        <label className="sort-field"><span className="field-label">{t('catalogSort')}</span>
           <select value={searchParams.get('sort') ?? 'createdAt,desc'} onChange={(event) => update('sort', event.currentTarget.value)}>
             <option value="createdAt,desc">{t('catalogSortNewest')}</option>
             <option value="sellingPriceVnd,asc">{t('catalogSortPriceAsc')}</option>
@@ -53,7 +53,7 @@ export function ProductsPage() {
         </label>
       </div>
       <details className="discovery-filters">
-        <summary>{t('catalogFilters')}</summary>
+        <summary><span>{t('catalogFilters')}</span><span className="filter-summary-hint">{filters.length > 0 ? `${filters.length} ${t('catalogActiveFilters').toLowerCase()}` : t('catalogFilterHint')}</span></summary>
         <div className="filter-grid">
           <FilterSelect label={t('gem_jewelryType')} value={searchParams.get('jewelryType') ?? ''} onChange={(value) => update('jewelryType', value)}
             options={[['BANGLE', t('gem_BANGLE')], ['BEAD_BRACELET', t('gem_BEAD_BRACELET')], ['RING', t('gem_RING')], ['NECKLACE', t('gem_NECKLACE')], ['OTHER', t('gem_OTHER')]]} />
@@ -90,17 +90,19 @@ export function ProductsPage() {
         </div>
           : <>
             <p className="result-count" aria-live="polite">{t('catalogResultCount', { count: products.data.totalElements })}</p>
-            {products.data.items.length === 0 ? <div className="catalog-feedback">
+            {products.data.items.length === 0 ? <div className="catalog-feedback empty-state">
               <h2>{t(page === 0 ? 'catalogEmptyTitle' : 'catalogEmptyPageTitle')}</h2>
               <p>{t(page === 0 ? 'catalogEmptyDescription' : 'catalogEmptyPageDescription')}</p>
             </div> : <ul className="product-grid" aria-label={t('catalogTitle')}>
               {products.data.items.map((product) => <li key={product.id} className="product-card">
-                {product.primaryMedia?.kind === 'IMAGE' && <img src={product.primaryMedia.url} alt={product.primaryMedia.alt_text ?? ''} loading="lazy" />}
-                <p className="product-sku">{product.sku}</p>
+                <div className="product-art">
+                  {product.primaryMedia?.kind === 'IMAGE' ? <img src={product.primaryMedia.url} alt={product.primaryMedia.alt_text ?? product.name} loading="lazy" /> : <span aria-hidden="true">LDYN</span>}
+                  <span className="product-art-index" aria-hidden="true">{product.primaryMedia?.kind === 'VIDEO' ? 'VIDEO' : 'LDYN'}</span>
+                </div>
+                <div className="product-card-body"><div className="product-card-meta"><p className="product-sku">{product.sku}</p>{product.availability && <span className={`availability availability-${product.availability.toLowerCase()}`}>{t(`availability_${product.availability}`)}</span>}</div>
                 <h2><Link to={`/products/${product.slug}`}>{product.name}</Link></h2>
                 <p className="product-price">{formatVnd(product.price.amount, locale)}</p>
-                <ShoppingActions product={product} />
-                <CompareButton product={product} />
+                <div className="card-actions"><ShoppingActions product={product} /><CompareButton product={product} /></div></div>
               </li>)}
             </ul>}
             {(products.data.totalPages > 1 || page > 0) && <nav className="catalog-pagination" aria-label={t('catalogPagination')}>

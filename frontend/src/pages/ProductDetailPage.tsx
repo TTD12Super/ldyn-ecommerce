@@ -28,16 +28,28 @@ export function ProductDetailPage() {
   return (
     <section className="catalog-page product-detail" aria-labelledby="product-title">
       <Link className="catalog-back" to="/products">{t('catalogBack')}</Link>
+      <div className="breadcrumb"><span>{t('homeLink')}</span><span aria-hidden="true">/</span><Link to="/products">{t('catalogTitle')}</Link><span aria-hidden="true">/</span><span>{data?.name ?? t('catalogDetailTitle')}</span></div>
       {data ? <>
-        <header className="catalog-heading">
-          <p className="eyebrow">LDYN</p>
-          <h1 id="product-title">{data.name}</h1>
-          <p className="product-price">{formatVnd(data.price.amount, locale)}</p>
-          <ShoppingActions product={data} />
-          <CompareButton product={data} />
-        </header>
+        <div className="product-detail-layout">
+          <div className="product-detail-media">
+            {data.media && data.media.length > 0 ? <div className="product-gallery product-gallery-featured">
+              {data.media.map((item, index) => item.kind === 'VIDEO'
+                ? <video key={item.id ?? item.url} controls preload="metadata" src={item.url} aria-label={item.alt_text ?? `${data.name} ${index + 1}`} />
+                : <img key={item.id ?? item.url} src={item.url} alt={item.alt_text ?? data.name} loading={index === 0 ? 'eager' : 'lazy'} />)}
+            </div> : <div className="detail-art" aria-hidden="true"><span>LDYN</span><strong>◇</strong></div>}
+            <p className="media-caption">{t('catalogMediaCaption')}</p>
+          </div>
+          <header className="catalog-heading product-detail-heading">
+            <p className="eyebrow"><span aria-hidden="true">✦</span> LDYN / 03</p>
+            <h1 id="product-title">{data.name}</h1>
+            <p className="product-price">{formatVnd(data.price.amount, locale)}</p>
+            {data.availability && <p className={`availability availability-large availability-${data.availability.toLowerCase()}`}><span aria-hidden="true">●</span> {t(`availability_${data.availability}`)}</p>}
+            <p className="product-detail-note">{t('catalogDetailNote')}</p>
+            <div className="detail-actions"><ShoppingActions product={data} /><CompareButton product={data} /></div>
+          </header>
+        </div>
         <div className="product-information">
-          <p className="product-description">{data.description}</p>
+          <div><p className="eyebrow">{t('catalogDescriptionLabel')}</p><p className="product-description">{data.description}</p></div>
           <dl className="product-facts">
             <div><dt>{t('catalogSku')}</dt><dd>{data.sku}</dd></div>
             {data.categories.length > 0 && <div><dt>{t('catalogCategories')}</dt>
@@ -46,14 +58,7 @@ export function ProductDetailPage() {
               <dd><ul>{data.collections.map((collection) => <li key={collection.id}>{collection.name}</li>)}</ul></dd></div>}
           </dl>
         </div>
-        {data.media && data.media.length > 0 && <section className="product-media" aria-labelledby="media-title">
-          <h2 id="media-title">{t('catalogMediaTitle')}</h2>
-          <div className="product-gallery">
-            {data.media.map((item, index) => item.kind === 'VIDEO'
-              ? <video key={item.id ?? item.url} controls preload="metadata" src={item.url} aria-label={item.alt_text ?? `${data.name} ${index + 1}`} />
-              : <img key={item.id ?? item.url} src={item.url} alt={item.alt_text ?? data.name} loading={index === 0 ? 'eager' : 'lazy'} />)}
-          </div>
-        </section>}
+        {data.media && data.media.length > 0 && <section className="product-media product-media-details" aria-labelledby="media-title"><h2 id="media-title">{t('catalogMediaTitle')}</h2><p className="gemology-source">{t('catalogMediaCaption')}</p></section>}
         {data.certificates && data.certificates.length > 0 && <section className="certificate-summary" aria-labelledby="certificate-title">
           <h2 id="certificate-title">{t('catalogCertificateTitle')}</h2>
           <p className="gemology-source">{t('catalogCertificateNote')}</p>
