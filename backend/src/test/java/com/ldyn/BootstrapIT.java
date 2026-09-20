@@ -42,7 +42,7 @@ class BootstrapIT extends com.ldyn.support.PostgresBootstrapSupport {
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
         assertThat(flyway.info().all())
                 .filteredOn(info -> info.getVersion() != null)
-                .extracting(info -> info.getVersion().getVersion()).containsExactly("1", "2", "3", "4", "5", "6");
+                .extracting(info -> info.getVersion().getVersion()).containsExactly("1", "2", "3", "4", "5", "6", "7");
 
         // Only the identity, RBAC, catalog and Task 008 attribute tables are present.
         try (Connection connection = dataSource.getConnection();

@@ -6,6 +6,7 @@ import com.ldyn.media.application.MediaService;
 import com.ldyn.certificate.application.CertificateService;
 import com.ldyn.catalog.domain.CatalogPage;
 import com.ldyn.catalog.domain.CatalogRules;
+import com.ldyn.catalog.domain.ProductDiscovery;
 import com.ldyn.catalog.domain.TaxonomyKind;
 import com.ldyn.catalog.web.dto.PageResponse;
 import com.ldyn.catalog.web.dto.PublicProductResponse;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.util.MultiValueMap;
 import java.util.UUID;
 
 /** Anonymous, published-only catalog reads. Admin sessions use the same public boundary. */
@@ -32,14 +34,11 @@ public class CatalogController {
     }
 
     @GetMapping("/products")
-    public PageResponse<PublicProductSummary> products(
-            @RequestParam(defaultValue = "0") String page,
-            @RequestParam(defaultValue = "20") String size,
-            @RequestParam(defaultValue = "createdAt,desc") String sort,
-            @RequestParam(defaultValue = "vi") String locale) {
-        var result = service.publicProducts(CatalogPage.parse(page, size, sort, true), CatalogRules.locale(locale));
+    public PageResponse<PublicProductSummary> products(@RequestParam MultiValueMap<String, String> parameters) {
+        var discovery = ProductDiscovery.parse(parameters);
+        var result = service.publicProducts(discovery);
         var ids = result.items().stream().map(item -> item.product().id()).toList();
-        var primary = media.primaryMedia(ids, locale);
+        var primary = media.primaryMedia(ids, discovery.locale());
         return PageResponse.from(result, item -> PublicProductSummary.from(item, primary.get(item.product().id())));
     }
 

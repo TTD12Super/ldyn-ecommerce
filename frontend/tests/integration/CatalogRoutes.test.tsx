@@ -83,6 +83,25 @@ describe('catalog routes with router, Query and i18n providers', () => {
     expect(await screen.findByRole('link', { name: 'Sản phẩm trang 1' })).toBeVisible()
   })
 
+  it('uses the URL as discovery state, resets pagination and renders primary media safely', async () => {
+    const fetch = vi.fn().mockResolvedValue(json(page([{ ...product,
+      primaryMedia: { kind: 'IMAGE', url: '/api/v1/assets/123e4567-e89b-12d3-a456-426614174000', alt_text: 'Vòng ngọc xanh' },
+    }], 2, 41)))
+    vi.stubGlobal('fetch', fetch)
+    const user = userEvent.setup()
+    renderCatalog('/products?q=jade&species=jadeite&page=2')
+    expect(await screen.findByRole('link', { name: product.name })).toBeVisible()
+    expect(screen.getByRole('searchbox', { name: 'Tìm sản phẩm' })).toHaveValue('jade')
+    expect(screen.getByRole('textbox', { name: 'Loài đá' })).toHaveValue('jadeite')
+    expect(screen.getByRole('img', { name: 'Vòng ngọc xanh' })).toHaveAttribute('loading', 'lazy')
+    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/q=jade.*species=jadeite.*page=2.*locale=vi/), expect.any(Object))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Loại trang sức' }), 'BANGLE')
+    await waitFor(() => expect(fetch).toHaveBeenLastCalledWith(expect.stringContaining('jewelryType=BANGLE'), expect.any(Object)))
+    expect(fetch.mock.calls.at(-1)?.[0]).not.toContain('page=2')
+    await user.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }))
+    await waitFor(() => expect(fetch).toHaveBeenLastCalledWith(expect.not.stringContaining('q=jade'), expect.any(Object)))
+  })
+
   it('recovers from an empty page after products have been archived', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(page([], 2, 0))))
     renderCatalog('/products?page=2')
