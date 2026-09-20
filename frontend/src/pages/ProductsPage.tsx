@@ -5,6 +5,8 @@ import { loadProducts } from '../features/catalog/api'
 import { formatVnd } from '../features/catalog/formatPrice'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { usePageDescription } from '../hooks/usePageDescription'
+import { ShoppingActions } from '../features/shopping/ShoppingActions'
+import { CompareButton } from '../features/compare/CompareButton'
 
 export function ProductsPage() {
   const { t, i18n } = useTranslation()
@@ -97,6 +99,8 @@ export function ProductsPage() {
                 <p className="product-sku">{product.sku}</p>
                 <h2><Link to={`/products/${product.slug}`}>{product.name}</Link></h2>
                 <p className="product-price">{formatVnd(product.price.amount, locale)}</p>
+                <ShoppingActions product={product} />
+                <CompareButton product={product} />
               </li>)}
             </ul>}
             {(products.data.totalPages > 1 || page > 0) && <nav className="catalog-pagination" aria-label={t('catalogPagination')}>

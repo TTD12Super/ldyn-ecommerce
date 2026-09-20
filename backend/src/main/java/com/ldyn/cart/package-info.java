@@ -1,4 +1,4 @@
 /**
- * Cart module boundary. Business implementation belongs to its assigned task.
+ * Customer shopping intent: persisted cart and wishlist; compare remains frontend state.
  */
 package com.ldyn.cart;

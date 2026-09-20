@@ -6,6 +6,8 @@ import { formatVnd } from '../features/catalog/formatPrice'
 import { GemologyDetails } from '../features/catalog/GemologyDetails'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { usePageDescription } from '../hooks/usePageDescription'
+import { ShoppingActions } from '../features/shopping/ShoppingActions'
+import { CompareButton } from '../features/compare/CompareButton'
 
 export function ProductDetailPage() {
   const { slug = '' } = useParams()
@@ -31,6 +33,8 @@ export function ProductDetailPage() {
           <p className="eyebrow">LDYN</p>
           <h1 id="product-title">{data.name}</h1>
           <p className="product-price">{formatVnd(data.price.amount, locale)}</p>
+          <ShoppingActions product={data} />
+          <CompareButton product={data} />
         </header>
         <div className="product-information">
           <p className="product-description">{data.description}</p>

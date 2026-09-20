@@ -169,7 +169,7 @@ class InventoryIT extends CatalogPostgresSupport {
         try {
             Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).target("7").load().migrate();
             jdbc.update("INSERT INTO " + schema + ".products(id,sku,slug,status,selling_price_vnd) VALUES(?,'PREVIOUS','previous','PUBLISHED',1)", UUID.randomUUID());
-            var upgrade = Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load();
+            var upgrade = Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).target("8").load();
             assertThat(upgrade.migrate().migrationsExecuted).isEqualTo(1);
             assertThat(upgrade.validateWithResult().validationSuccessful).isTrue();
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".inventory_items", Integer.class)).isZero();
