@@ -32,6 +32,7 @@ export function AppShell() {
             <NavLink className="nav-link nav-link-utility" to="/compare" onClick={() => setMenuOpen(false)}>{t('compareTitle')}</NavLink>
             <NavLink className="nav-link nav-link-utility" to="/cart" onClick={() => setMenuOpen(false)}>{t('cartTitle')}</NavLink>
           </nav>
+          <span className="account-status"><span aria-hidden="true">◎</span>{t('accountLabel')}<span className="visually-hidden"> — {t('accountUnavailable')}</span></span>
         </div>
         <LanguageSelector />
         <div className="mobile-quick-links" aria-label={t('mobileQuickLinks')}>
@@ -44,8 +45,13 @@ export function AppShell() {
         <Outlet />
       </main>
       <footer className="site-footer">
-        <div><span className="footer-brand">LDYN</span><p>{t('siteDescription')}</p></div>
-        <div className="footer-note"><span aria-hidden="true">✦</span><span>{t('openingNote')}</span><span aria-hidden="true">✦</span></div>
+        <div className="footer-grid">
+          <div className="footer-intro"><span className="footer-brand">LDYN<span aria-hidden="true">.</span></span><p>{t('siteDescription')}</p><p className="footer-neutral-copy">{t('footerNeutralCopy')}</p></div>
+          <div className="footer-column"><h2 id="footer-shop-title">{t('footerShopTitle')}</h2><Link to="/products">{t('catalogTitle')}</Link><Link to="/compare">{t('compareTitle')}</Link><Link to="/wishlist">{t('wishlistTitle')}</Link></div>
+          <div className="footer-column"><h2 id="footer-information-title">{t('footerInformationTitle')}</h2><Link to="/products">{t('footerGemologyLink')}</Link><span>{t('footerCertificateNote')}</span></div>
+          <div className="footer-column"><h2 id="footer-customer-title">{t('footerCustomerTitle')}</h2><Link to="/cart">{t('cartTitle')}</Link><span className="footer-muted-link">{t('accountLabel')}<span className="visually-hidden"> — {t('accountUnavailable')}</span></span></div>
+        </div>
+        <div className="footer-bottom"><span>© LDYN</span><span>{t('openingNote')}</span></div>
       </footer>
     </div>
   )
