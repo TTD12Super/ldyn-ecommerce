@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -70,6 +71,17 @@ public class CatalogRepository {
                         + "FROM products p JOIN product_translations t ON t.product_id=p.id AND t.locale=? "
                         + "WHERE p.status='PUBLISHED' ORDER BY " + page.orderBy() + " LIMIT ? OFFSET ?",
                 this::localizedProduct, locale, page.size(), page.offset());
+    }
+    public List<LocalizedProduct> publicProducts(ProductDiscovery discovery) {
+        var query = discoveryQuery(discovery);
+        return named.query("SELECT p.*,t.locale,t.name,t.description,t.seo_title,t.seo_description" + query.sql()
+                        + " ORDER BY " + discovery.page().orderBy() + " LIMIT :limit OFFSET :offset",
+                query.parameters().addValue("limit", discovery.page().size()).addValue("offset", discovery.page().offset()),
+                this::localizedProduct);
+    }
+    public long productCount(ProductDiscovery discovery) {
+        var query = discoveryQuery(discovery);
+        return named.queryForObject("SELECT count(*)" + query.sql(), query.parameters(), Long.class);
     }
     public Optional<LocalizedProduct> publicProduct(String slug, String locale) {
         return jdbc.query("SELECT p.*,t.locale,t.name,t.description,t.seo_title,t.seo_description "
@@ -139,6 +151,62 @@ public class CatalogRepository {
         return "SELECT p.*,t.locale,t.name,t.description FROM " + kind.table() + " p JOIN " + kind.translations()
                 + " t ON t." + kind.ownerColumn() + "=p.id AND t.locale=?";
     }
+
+    private SearchSql discoveryQuery(ProductDiscovery search) {
+        var sql = new StringBuilder(" FROM products p JOIN product_translations t ON t.product_id=p.id AND t.locale=:locale WHERE p.status='PUBLISHED'");
+        var parameters = new MapSqlParameterSource("locale", search.locale());
+        if (search.query() != null) {
+            parameters.addValue("query", "%" + escapeLike(search.query().toLowerCase(java.util.Locale.ROOT)) + "%");
+            sql.append(" AND (lower(t.name) LIKE :query ESCAPE E'\\\\' OR lower(t.description) LIKE :query ESCAPE E'\\\\' OR lower(p.sku) LIKE :query ESCAPE E'\\\\' OR lower(p.slug) LIKE :query ESCAPE E'\\\\')");
+        }
+        in(sql, parameters, "jewelryTypes", search.jewelryTypes(),
+                "EXISTS(SELECT 1 FROM jewelry_attributes j WHERE j.product_id=p.id AND j.jewelry_type IN (:jewelryTypes))");
+        in(sql, parameters, "species", search.species(),
+                "EXISTS(SELECT 1 FROM gemological_profiles g WHERE g.product_id=p.id AND g.species IN (:species))");
+        in(sql, parameters, "primaryColors", search.primaryColors(),
+                "EXISTS(SELECT 1 FROM gemological_profiles g WHERE g.product_id=p.id AND g.primary_color IN (:primaryColors))");
+        in(sql, parameters, "transparencies", search.transparencies(),
+                "EXISTS(SELECT 1 FROM gemological_profiles g WHERE g.product_id=p.id AND g.transparency IN (:transparencies))");
+        in(sql, parameters, "treatments", search.treatments(),
+                "EXISTS(SELECT 1 FROM gemological_profiles g WHERE g.product_id=p.id AND g.treatment IN (:treatments))");
+        in(sql, parameters, "jadeClassifications", search.jadeClassifications(),
+                "EXISTS(SELECT 1 FROM gemological_profiles g WHERE g.product_id=p.id AND g.jade_treatment_classification IN (:jadeClassifications))");
+        in(sql, parameters, "origins", search.origins(),
+                "EXISTS(SELECT 1 FROM gemological_profiles g WHERE g.product_id=p.id AND g.origin IN (:origins))");
+        range(sql, parameters, "innerDiameterMin", search.innerDiameterMinMm(), ">=", "inner_diameter_mm");
+        range(sql, parameters, "innerDiameterMax", search.innerDiameterMaxMm(), "<=", "inner_diameter_mm");
+        range(sql, parameters, "beadDiameterMin", search.beadDiameterMinMm(), ">=", "bead_diameter_mm");
+        range(sql, parameters, "beadDiameterMax", search.beadDiameterMaxMm(), "<=", "bead_diameter_mm");
+        scalar(sql, parameters, "minPrice", search.minPriceVnd(), "p.selling_price_vnd>=:minPrice");
+        scalar(sql, parameters, "maxPrice", search.maxPriceVnd(), "p.selling_price_vnd<=:maxPrice");
+        in(sql, parameters, "collections", search.collections(),
+                "EXISTS(SELECT 1 FROM product_collections pc JOIN collections c ON c.id=pc.collection_id WHERE pc.product_id=p.id AND c.slug IN (:collections))");
+        in(sql, parameters, "categories", search.categories(),
+                "EXISTS(SELECT 1 FROM product_categories pc JOIN categories c ON c.id=pc.category_id WHERE pc.product_id=p.id AND c.slug IN (:categories))");
+        if (search.hasCertificate() != null) {
+            sql.append(search.hasCertificate() ? " AND " : " AND NOT ").append(publicCertificate(""));
+        }
+        if (!search.laboratories().isEmpty()) {
+            parameters.addValue("laboratories", search.laboratories());
+            sql.append(" AND ").append(publicCertificate(" AND lower(c.laboratory) IN (:laboratories)"));
+        }
+        return new SearchSql(sql.toString(), parameters);
+    }
+
+    private static String publicCertificate(String predicate) {
+        return "EXISTS(SELECT 1 FROM product_certificates c WHERE c.product_id=p.id AND c.publicly_visible" + predicate + ")";
+    }
+    private static void in(StringBuilder sql, MapSqlParameterSource parameters, String name, java.util.Set<String> values, String predicate) {
+        if (!values.isEmpty()) { parameters.addValue(name, values); sql.append(" AND ").append(predicate); }
+    }
+    private static void range(StringBuilder sql, MapSqlParameterSource parameters, String name, BigDecimal value, String operator, String column) {
+        if (value != null) { parameters.addValue(name, value); sql.append(" AND EXISTS(SELECT 1 FROM jewelry_attributes j WHERE j.product_id=p.id AND j.").append(column).append(operator).append(':').append(name).append(')'); }
+    }
+    private static void scalar(StringBuilder sql, MapSqlParameterSource parameters, String name, BigDecimal value, String predicate) {
+        if (value != null) { parameters.addValue(name, value); sql.append(" AND ").append(predicate); }
+    }
+    private static String escapeLike(String value) { return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_"); }
+    private record SearchSql(String sql, MapSqlParameterSource parameters) { }
     private ProductRow productRow(ResultSet rs, int row) throws SQLException {
         return new ProductRow(rs.getObject("id", UUID.class), rs.getString("sku"), rs.getString("slug"),
                 ProductStatus.valueOf(rs.getString("status")), rs.getBigDecimal("selling_price_vnd"),

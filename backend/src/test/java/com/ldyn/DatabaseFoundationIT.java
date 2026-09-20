@@ -71,7 +71,7 @@ class DatabaseFoundationIT {
 
         List<Map<String, Object>> history = jdbc.queryForList(
                 "SELECT version, description, success FROM flyway_schema_history ORDER BY installed_rank");
-        assertThat(history).hasSize(6);
+        assertThat(history).hasSize(7);
         assertThat(history.getFirst()).satisfies(row -> {
             assertThat(row.get("version").toString()).isEqualTo("1");
             assertThat(row.get("description")).isEqualTo("initial identity");

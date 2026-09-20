@@ -74,6 +74,7 @@ function isProduct(value: unknown): value is ProductSummary {
     && isRecord(value.price) && value.price.currency === 'VND'
     && typeof value.price.amount === 'number' && Number.isSafeInteger(value.price.amount)
     && value.price.amount > 0
+    && (!('primaryMedia' in value) || value.primaryMedia === null || value.primaryMedia === undefined || isMedia(value.primaryMedia))
 }
 
 function isMedia(value: unknown): value is ProductMedia {
@@ -100,8 +101,12 @@ async function request(path: string, signal: AbortSignal): Promise<unknown> {
   return response.json()
 }
 
-export async function loadProducts(locale: CatalogLocale, page: number, signal: AbortSignal): Promise<ProductPage> {
-  const params = new URLSearchParams({ locale, page: String(page), size: '20', sort: 'createdAt,desc' })
+export async function loadProducts(locale: CatalogLocale, search: URLSearchParams, signal: AbortSignal): Promise<ProductPage> {
+  const params = new URLSearchParams(search)
+  params.set('locale', locale)
+  if (!params.has('page')) params.set('page', '0')
+  if (!params.has('size')) params.set('size', '20')
+  if (!params.has('sort')) params.set('sort', 'createdAt,desc')
   const data = await request(`/api/v1/products?${params}`, signal)
   if (!isRecord(data) || !Array.isArray(data.items) || !data.items.every(isProduct)
     || !isNonNegativeInteger(data.page) || !isNonNegativeInteger(data.size) || data.size < 1

@@ -78,6 +78,10 @@ public class CatalogService {
         return new CatalogResult<>(repository.publicProducts(page, locale), repository.productCount(true), page);
     }
     @Transactional(readOnly = true)
+    public CatalogResult<LocalizedProduct> publicProducts(ProductDiscovery discovery) {
+        return new CatalogResult<>(repository.publicProducts(discovery), repository.productCount(discovery), discovery.page());
+    }
+    @Transactional(readOnly = true)
     public PublicProduct publicProduct(String slug, String locale) {
         CatalogRules.locale(locale);
         var product = repository.publicProduct(slug, locale).orElseThrow(() -> CatalogFailure.missing("PRODUCT"));
