@@ -21,7 +21,7 @@ import org.springframework.stereotype.Repository;
 public class CatalogRepository {
     public record ProductRow(UUID id, String sku, String slug, ProductStatus status, BigDecimal sellingPriceVnd,
             Instant createdAt, Instant updatedAt) { }
-    public record LocalizedProduct(ProductRow product, ProductTranslation translation) { }
+    public record LocalizedProduct(ProductRow product, ProductTranslation translation, String availability) { }
     public record TaxonomyRow(UUID id, String slug, Instant createdAt, Instant updatedAt) { }
     public record LocalizedTaxonomy(TaxonomyRow taxonomy, TaxonomyTranslation translation) { }
     public record ProductContent(List<ProductTranslation> translations, List<UUID> categoryIds, List<UUID> collectionIds) { }
@@ -67,14 +67,14 @@ public class CatalogRepository {
         return jdbc.queryForObject("SELECT count(*) FROM products" + (published ? " WHERE status='PUBLISHED'" : ""), Long.class);
     }
     public List<LocalizedProduct> publicProducts(CatalogPage page, String locale) {
-        return jdbc.query("SELECT p.*,t.locale,t.name,t.description,t.seo_title,t.seo_description "
-                        + "FROM products p JOIN product_translations t ON t.product_id=p.id AND t.locale=? "
+        return jdbc.query("SELECT p.*,t.locale,t.name,t.description,t.seo_title,t.seo_description" + availabilitySelect()
+                        + "FROM products p LEFT JOIN inventory_items i ON i.product_id=p.id LEFT JOIN LATERAL (SELECT COALESCE(SUM(r.quantity),0) AS held FROM inventory_reservations r WHERE r.product_id=p.id AND r.status='ACTIVE' AND r.expires_at>clock_timestamp()) h ON true JOIN product_translations t ON t.product_id=p.id AND t.locale=? "
                         + "WHERE p.status='PUBLISHED' ORDER BY " + page.orderBy() + " LIMIT ? OFFSET ?",
                 this::localizedProduct, locale, page.size(), page.offset());
     }
     public List<LocalizedProduct> publicProducts(ProductDiscovery discovery) {
         var query = discoveryQuery(discovery);
-        return named.query("SELECT p.*,t.locale,t.name,t.description,t.seo_title,t.seo_description" + query.sql()
+        return named.query("SELECT p.*,t.locale,t.name,t.description,t.seo_title,t.seo_description" + availabilitySelect() + query.sql()
                         + " ORDER BY " + discovery.page().orderBy() + " LIMIT :limit OFFSET :offset",
                 query.parameters().addValue("limit", discovery.page().size()).addValue("offset", discovery.page().offset()),
                 this::localizedProduct);
@@ -84,8 +84,8 @@ public class CatalogRepository {
         return named.queryForObject("SELECT count(*)" + query.sql(), query.parameters(), Long.class);
     }
     public Optional<LocalizedProduct> publicProduct(String slug, String locale) {
-        return jdbc.query("SELECT p.*,t.locale,t.name,t.description,t.seo_title,t.seo_description "
-                        + "FROM products p JOIN product_translations t ON t.product_id=p.id AND t.locale=? "
+        return jdbc.query("SELECT p.*,t.locale,t.name,t.description,t.seo_title,t.seo_description" + availabilitySelect()
+                        + "FROM products p LEFT JOIN inventory_items i ON i.product_id=p.id LEFT JOIN LATERAL (SELECT COALESCE(SUM(r.quantity),0) AS held FROM inventory_reservations r WHERE r.product_id=p.id AND r.status='ACTIVE' AND r.expires_at>clock_timestamp()) h ON true JOIN product_translations t ON t.product_id=p.id AND t.locale=? "
                         + "WHERE p.status='PUBLISHED' AND p.slug=?", this::localizedProduct, locale, slug).stream().findFirst();
     }
     /** Three bounded batch queries for any admin page; no query per product. */
@@ -153,7 +153,7 @@ public class CatalogRepository {
     }
 
     private SearchSql discoveryQuery(ProductDiscovery search) {
-        var sql = new StringBuilder(" FROM products p JOIN product_translations t ON t.product_id=p.id AND t.locale=:locale WHERE p.status='PUBLISHED'");
+        var sql = new StringBuilder(" FROM products p LEFT JOIN inventory_items i ON i.product_id=p.id LEFT JOIN LATERAL (SELECT COALESCE(SUM(r.quantity),0) AS held FROM inventory_reservations r WHERE r.product_id=p.id AND r.status='ACTIVE' AND r.expires_at>clock_timestamp()) h ON true JOIN product_translations t ON t.product_id=p.id AND t.locale=:locale WHERE p.status='PUBLISHED'");
         var parameters = new MapSqlParameterSource("locale", search.locale());
         if (search.query() != null) {
             parameters.addValue("query", "%" + escapeLike(search.query().toLowerCase(java.util.Locale.ROOT)) + "%");
@@ -199,6 +199,11 @@ public class CatalogRepository {
         return new SearchSql(sql.toString(), parameters);
     }
 
+    private static String availabilitySelect() {
+        return ",CASE WHEN p.status<>'PUBLISHED' THEN 'UNPUBLISHED' "
+                + "WHEN i.enabled AND i.quantity-i.sold_quantity-COALESCE(h.held,0)>0 THEN 'AVAILABLE' ELSE 'UNAVAILABLE' END AS availability ";
+    }
+
     private static String publicCertificate(String predicate) {
         return "EXISTS(SELECT 1 FROM product_certificates c WHERE c.product_id=p.id AND c.publicly_visible" + predicate + ")";
     }
@@ -223,7 +228,7 @@ public class CatalogRepository {
                 rs.getString("seo_title"), rs.getString("seo_description"));
     }
     private LocalizedProduct localizedProduct(ResultSet rs, int row) throws SQLException {
-        return new LocalizedProduct(productRow(rs, row), translation(rs));
+        return new LocalizedProduct(productRow(rs, row), translation(rs), rs.getString("availability"));
     }
     private TaxonomyRow taxonomyRow(ResultSet rs, int row) throws SQLException {
         return new TaxonomyRow(rs.getObject("id", UUID.class), rs.getString("slug"), rs.getTimestamp("created_at").toInstant(),

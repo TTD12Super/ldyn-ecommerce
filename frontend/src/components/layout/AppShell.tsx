@@ -28,6 +28,9 @@ export function AppShell() {
             <NavLink className="nav-link" to="/products">
               {t('catalogTitle')}
             </NavLink>
+            <NavLink className="nav-link" to="/cart">{t('cartTitle')}</NavLink>
+            <NavLink className="nav-link" to="/wishlist">{t('wishlistTitle')}</NavLink>
+            <NavLink className="nav-link" to="/compare">{t('compareTitle')}</NavLink>
           </nav>
           <LanguageSelector />
         </div>

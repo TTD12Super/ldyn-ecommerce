@@ -9,6 +9,7 @@ export interface ProductSummary {
   status: 'PUBLISHED'
   name: string
   price: { amount: number; currency: 'VND' }
+  availability?: 'AVAILABLE' | 'UNAVAILABLE' | 'UNPUBLISHED'
   primaryMedia?: ProductMedia | null
 }
 
@@ -74,6 +75,7 @@ function isProduct(value: unknown): value is ProductSummary {
     && isRecord(value.price) && value.price.currency === 'VND'
     && typeof value.price.amount === 'number' && Number.isSafeInteger(value.price.amount)
     && value.price.amount > 0
+    && (!('availability' in value) || value.availability === 'AVAILABLE' || value.availability === 'UNAVAILABLE' || value.availability === 'UNPUBLISHED')
     && (!('primaryMedia' in value) || value.primaryMedia === null || value.primaryMedia === undefined || isMedia(value.primaryMedia))
 }
 
