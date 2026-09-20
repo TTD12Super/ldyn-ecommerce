@@ -1,4 +1,2 @@
-/**
- * Inventory module boundary. Business implementation belongs to its assigned task.
- */
+/** Transactional inventory and reservation lifecycle; no checkout or payment endpoint. */
 package com.ldyn.inventory;

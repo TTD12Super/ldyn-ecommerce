@@ -18,7 +18,7 @@ public record ProductDiscovery(
         Set<String> origins, BigDecimal innerDiameterMinMm, BigDecimal innerDiameterMaxMm,
         BigDecimal beadDiameterMinMm, BigDecimal beadDiameterMaxMm,
         BigDecimal minPriceVnd, BigDecimal maxPriceVnd, Boolean hasCertificate,
-        Set<String> laboratories, Set<String> collections, Set<String> categories) {
+        Set<String> laboratories, Set<String> collections, Set<String> categories, String availability) {
 
     private static final int MAX_VALUES = 10;
     private static final Pattern SPACE = Pattern.compile("\\s+");
@@ -27,7 +27,7 @@ public record ProductDiscovery(
             "page", "size", "sort", "locale", "q", "jewelryType", "species", "primaryColor",
             "transparency", "treatment", "jadeTreatmentClassification", "origin",
             "innerDiameterMinMm", "innerDiameterMaxMm", "beadDiameterMinMm", "beadDiameterMaxMm",
-            "minPriceVnd", "maxPriceVnd", "hasCertificate", "laboratory", "collection", "category");
+            "minPriceVnd", "maxPriceVnd", "hasCertificate", "laboratory", "collection", "category", "availability");
     private static final Set<String> JEWELRY = Set.of("BANGLE", "BEAD_BRACELET", "RING", "NECKLACE", "OTHER");
     private static final Set<String> TRANSPARENCY = Set.of("TRANSPARENT", "TRANSLUCENT", "OPAQUE");
     private static final Set<String> JADE = Set.of("A", "B", "C", "B+C");
@@ -52,11 +52,17 @@ public record ProductDiscovery(
                 bool(input, "hasCertificate"),
                 values(input, "laboratory", value -> text(value, "laboratory", 160, false).toLowerCase(Locale.ROOT)),
                 values(input, "collection", value -> slug(value, "collection")),
-                values(input, "category", value -> slug(value, "category")));
+                values(input, "category", value -> slug(value, "category")),
+                availability(single(input, "availability", null)));
         range(result.innerDiameterMinMm, result.innerDiameterMaxMm, "innerDiameterMinMm");
         range(result.beadDiameterMinMm, result.beadDiameterMaxMm, "beadDiameterMinMm");
         range(result.minPriceVnd, result.maxPriceVnd, "minPriceVnd");
         return result;
+    }
+
+    private static String availability(String value) {
+        if (value != null && !Set.of("AVAILABLE", "UNAVAILABLE").contains(value)) throw CatalogFailure.validation("availability");
+        return value;
     }
 
     private static String single(Map<String, List<String>> input, String key, String fallback) {
