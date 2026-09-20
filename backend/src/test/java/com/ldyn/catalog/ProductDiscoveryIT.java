@@ -95,7 +95,7 @@ class ProductDiscoveryIT extends CatalogPostgresSupport {
         try {
             var old = Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).target("6").load();
             assertThat(old.migrate().migrationsExecuted).isEqualTo(6);
-            var upgrade = Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load();
+            var upgrade = Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).target("7").load();
             assertThat(upgrade.migrate().migrationsExecuted).isEqualTo(1);
             assertThat(upgrade.validateWithResult().validationSuccessful).isTrue();
             assertThat(jdbc.queryForList("SELECT indexname FROM pg_indexes WHERE schemaname=?", String.class, schema))

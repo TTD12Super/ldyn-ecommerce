@@ -16,6 +16,7 @@ return the existing `CATALOG_VALIDATION_FAILED` envelope.
 - `minPriceVnd`, `maxPriceVnd` (non-negative whole VND)
 - `hasCertificate=true|false`, repeated `laboratory`
 - repeated stable `collection` and `category` slugs
+- `availability=AVAILABLE|UNAVAILABLE` (Task 011 authoritative inventory)
 - zero-based `page`, `size` 1–100
 - `sort=createdAt,asc|desc`, `sellingPriceVnd,asc|desc`, or the backward-compatible
   `slug,asc|desc`; every order adds `p.id ASC` as an immutable tie-breaker
@@ -24,8 +25,11 @@ Search covers the chosen translation's name and description plus SKU and slug.
 `%`, `_` and the escape character are treated literally. Certificate filters
 use only `publicly_visible` Task 009 metadata; they do not imply independent
 verification. An unknown category or collection slug returns an empty page.
-Availability is not exposed because Task 010 has no authoritative
-inventory state; Task 011 owns it. Certificate JSON snapshots are never searched.
+Availability is defined by Task 011 inventory: enabled stock minus sold units and
+unexpired active holds must be greater than zero. Missing inventory, disabled,
+fully held or sold-out stock matches `UNAVAILABLE`. Both filters remain published-only.
+Omitting availability preserves the existing all-published catalog. No private
+reservation details are returned. Certificate JSON snapshots are never searched.
 
 The response keeps the Task 007 page shape and Task 009 batched primary image.
 Filtering/count predicates are identical. `EXISTS` avoids duplicate rows for

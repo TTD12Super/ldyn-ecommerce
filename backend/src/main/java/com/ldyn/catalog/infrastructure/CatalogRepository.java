@@ -190,6 +190,12 @@ public class CatalogRepository {
             parameters.addValue("laboratories", search.laboratories());
             sql.append(" AND ").append(publicCertificate(" AND lower(c.laboratory) IN (:laboratories)"));
         }
+        if (search.availability() != null) {
+            sql.append(search.availability().equals("AVAILABLE") ? " AND " : " AND NOT ")
+                    .append("EXISTS(SELECT 1 FROM inventory_items i WHERE i.product_id=p.id AND i.enabled AND "
+                            + "i.quantity-i.sold_quantity > (SELECT coalesce(sum(r.quantity),0) FROM inventory_reservations r "
+                            + "WHERE r.product_id=p.id AND r.status='ACTIVE' AND r.expires_at>statement_timestamp()))");
+        }
         return new SearchSql(sql.toString(), parameters);
     }
 
