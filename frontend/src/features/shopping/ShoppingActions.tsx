@@ -10,15 +10,16 @@ export function ShoppingActions({ product }: { product: ProductSummary }) {
   const cart = useMutation({ mutationFn: () => addCartItem(product.id, 1, locale), onSuccess: (value) => client.setQueryData(['cart', locale], value) })
   const wishlist = useMutation({ mutationFn: () => addWishlistItem(product.id, locale), onSuccess: (value) => client.setQueryData(['wishlist', locale], value) })
   const unavailable = product.availability !== undefined && product.availability !== 'AVAILABLE'
-  const message = (error: unknown) => error instanceof ShoppingRequestError && error.status === 401 ? t('shoppingSignIn') : t('shoppingError')
+  const cartMessage = cart.isError ? (cart.error instanceof ShoppingRequestError && cart.error.status === 401 ? t('shoppingSignInCart') : t('shoppingError')) : null
+  const wishlistMessage = wishlist.isError ? (wishlist.error instanceof ShoppingRequestError && wishlist.error.status === 401 ? t('shoppingSignInWishlist') : t('shoppingError')) : null
   return <div className="shopping-actions">
-    <button type="button" className="catalog-button" disabled={unavailable || cart.isPending} onClick={() => cart.mutate()}>
-      {cart.isSuccess ? t('cartAdded') : t('cartAdd')}
+    <button type="button" className="action-button action-primary" disabled={unavailable || cart.isPending} onClick={() => cart.mutate()}>
+      {unavailable ? t('shoppingUnavailableAction') : cart.isSuccess ? t('cartAdded') : t('cartAdd')}
     </button>
-    <button type="button" className="catalog-button" disabled={wishlist.isPending} onClick={() => wishlist.mutate()}>
+    <button type="button" className="action-button action-secondary" disabled={wishlist.isPending} onClick={() => wishlist.mutate()}>
       {t('wishlistAdd')}
     </button>
-    {(cart.isError || wishlist.isError) && <p role="alert">{message(cart.error ?? wishlist.error)}</p>}
-    {unavailable && <p className="shopping-unavailable">{t('shoppingUnavailable')}</p>}
+    {cartMessage && <p className="action-helper" role="alert">{cartMessage}</p>}
+    {wishlistMessage && <p className="action-helper" role="alert">{wishlistMessage}</p>}
   </div>
 }

@@ -95,14 +95,15 @@ export function ProductsPage() {
               <p>{t(page === 0 ? 'catalogEmptyDescription' : 'catalogEmptyPageDescription')}</p>
             </div> : <ul className="product-grid" aria-label={t('catalogTitle')}>
               {products.data.items.map((product) => <li key={product.id} className="product-card">
+                <Link className="product-card-link" to={`/products/${product.slug}`} aria-label={product.name}>
                 <div className="product-art">
                   {product.primaryMedia?.kind === 'IMAGE' ? <img src={product.primaryMedia.url} alt={product.primaryMedia.alt_text ?? product.name} loading="lazy" /> : <span aria-hidden="true">LDYN</span>}
                   <span className="product-art-index" aria-hidden="true">{product.primaryMedia?.kind === 'VIDEO' ? 'VIDEO' : 'LDYN'}</span>
                 </div>
                 <div className="product-card-body"><div className="product-card-meta"><p className="product-sku">{product.sku}</p>{product.availability && <span className={`availability availability-${product.availability.toLowerCase()}`}>{t(`availability_${product.availability}`)}</span>}</div>
-                <h2><Link to={`/products/${product.slug}`}>{product.name}</Link></h2>
+                <h2>{product.name}</h2>
                 <p className="product-price">{formatVnd(product.price.amount, locale)}</p>
-                <div className="card-actions"><ShoppingActions product={product} /><CompareButton product={product} /></div></div>
+                </div></Link><div className="card-actions"><ShoppingActions product={product} /><CompareButton product={product} /></div>
               </li>)}
             </ul>}
             {(products.data.totalPages > 1 || page > 0) && <nav className="catalog-pagination" aria-label={t('catalogPagination')}>

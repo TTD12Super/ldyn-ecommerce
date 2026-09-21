@@ -96,7 +96,7 @@ function SectionIntro({ id, eyebrow, title, copy }: { id?: string; eyebrow: stri
 }
 
 function FeaturedProduct({ product, locale, lead }: { product: ProductSummary; locale: 'vi' | 'en'; lead: boolean }) {
-  return <article className={`featured-product${lead ? ' featured-product-lead' : ''}`}><Link to={`/products/${product.slug}`} className="featured-product-media">{product.primaryMedia?.kind === 'IMAGE' ? <img src={product.primaryMedia.url} alt={product.primaryMedia.alt_text ?? product.name} loading={lead ? 'eager' : 'lazy'} /> : <span aria-hidden="true">◇</span>}</Link><div className="featured-product-copy"><p className="product-sku">{product.sku}</p><h3><Link to={`/products/${product.slug}`}>{product.name}</Link></h3><p className="product-price">{formatVnd(product.price.amount, locale)}</p></div></article>
+  return <article className={`featured-product${lead ? ' featured-product-lead' : ''}`}><Link to={`/products/${product.slug}`} className="featured-product-link" aria-label={product.name}><span className="featured-product-media">{product.primaryMedia?.kind === 'IMAGE' ? <img src={product.primaryMedia.url} alt={product.primaryMedia.alt_text ?? product.name} loading={lead ? 'eager' : 'lazy'} /> : <span aria-hidden="true">◇</span>}</span><span className="featured-product-copy"><span className="product-sku">{product.sku}</span><strong>{product.name}</strong><span className="product-price">{formatVnd(product.price.amount, locale)}</span></span></Link></article>
 }
 
 function EditorialBanner({ tone, eyebrow, title, copy, cta, href }: { tone: 'light' | 'dark'; eyebrow: string; title: string; copy: string; cta: string; href: string }) {

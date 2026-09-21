@@ -1,16 +1,35 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, NavLink, Outlet } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { LanguageSelector } from '../ui/LanguageSelector'
+import { formatVnd } from '../../features/catalog/formatPrice'
+import { loadCart, removeCartItem, ShoppingRequestError, type Cart } from '../../features/shopping/api'
 
 export function AppShell() {
   const { t, i18n } = useTranslation()
   const language = i18n.resolvedLanguage ?? 'vi'
+  const locale = language === 'en' ? 'en' : 'vi'
   const [menuOpen, setMenuOpen] = useState(false)
+  const [cartOpen, setCartOpen] = useState(false)
+  const cartRef = useRef<HTMLDivElement>(null)
+  const client = useQueryClient()
+  const cart = useQuery({ queryKey: ['cart', locale], queryFn: ({ signal }) => loadCart(locale, signal), enabled: cartOpen, retry: false, staleTime: 30_000 })
+  const remove = useMutation({ mutationFn: removeCartItem, onSuccess: () => client.invalidateQueries({ queryKey: ['cart', locale] }) })
+  const cartCount = cart.data?.items.reduce((total, item) => total + item.quantity, 0) ?? 0
 
   useEffect(() => {
     document.documentElement.lang = language
   }, [language])
+
+  useEffect(() => {
+    if (!cartOpen) return
+    const close = (event: PointerEvent) => { if (!cartRef.current?.contains(event.target as Node)) setCartOpen(false) }
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setCartOpen(false) }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', escape)
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', escape) }
+  }, [cartOpen])
 
   return (
     <div className="app-shell">
@@ -30,15 +49,22 @@ export function AppShell() {
             <NavLink className="nav-link" to="/products" onClick={() => setMenuOpen(false)}>{t('catalogTitle')}</NavLink>
             <NavLink className="nav-link nav-link-utility" to="/wishlist" onClick={() => setMenuOpen(false)}>{t('wishlistTitle')}</NavLink>
             <NavLink className="nav-link nav-link-utility" to="/compare" onClick={() => setMenuOpen(false)}>{t('compareTitle')}</NavLink>
-            <NavLink className="nav-link nav-link-utility" to="/cart" onClick={() => setMenuOpen(false)}>{t('cartTitle')}</NavLink>
           </nav>
           <span className="account-status"><span aria-hidden="true">◎</span>{t('accountLabel')}<span className="visually-hidden"> — {t('accountUnavailable')}</span></span>
         </div>
         <LanguageSelector />
+        <div className="header-cart" ref={cartRef}>
+          <Link className="cart-icon-button" to="/cart" aria-label={t('cartHeaderLabel', { count: cartCount })}
+            aria-expanded={cartOpen} aria-haspopup="dialog" onClick={(event) => {
+              if (!window.matchMedia('(max-width: 720px)').matches) { event.preventDefault(); setCartOpen((open) => !open) }
+            }}>
+            <span aria-hidden="true">▢</span>{cartCount > 0 && <b aria-hidden="true">{cartCount > 99 ? '99+' : cartCount}</b>}
+          </Link>
+          {cartOpen && <MiniCart cart={cart.data} loading={cart.isPending} error={cart.error} locale={locale} onRemove={(id) => remove.mutate(id)} onClose={() => setCartOpen(false)} />}
+        </div>
         <div className="mobile-quick-links" aria-label={t('mobileQuickLinks')}>
           <Link to="/wishlist" aria-label={t('wishlistTitle')}>♡</Link>
           <Link to="/compare" aria-label={t('compareTitle')}>◇</Link>
-          <Link to="/cart" aria-label={t('cartTitle')}>▢</Link>
         </div>
       </header>
       <main id="main-content" className="main-content" tabIndex={-1}>
@@ -55,4 +81,21 @@ export function AppShell() {
       </footer>
     </div>
   )
+}
+
+function MiniCart({ cart, loading, error, locale, onRemove, onClose }: {
+  cart: Cart | undefined; loading: boolean; error: unknown; locale: 'vi' | 'en'; onRemove: (id: string) => void; onClose: () => void
+}) {
+  const { t } = useTranslation()
+  return <aside className="mini-cart" role="dialog" aria-label={t('cartMiniTitle')}>
+    <div className="mini-cart-heading"><h2>{t('cartMiniTitle')}</h2><button type="button" className="mini-cart-close" onClick={onClose} aria-label={t('cartMiniClose')}>×</button></div>
+    {loading ? <p role="status" className="mini-cart-feedback">{t('shoppingLoading')}</p>
+      : error || !cart ? <p className="mini-cart-feedback">{error instanceof ShoppingRequestError && error.status === 401 ? t('shoppingSignIn') : t('shoppingError')}</p>
+        : cart.items.length === 0 ? <div className="mini-cart-empty"><span aria-hidden="true">◇</span><p>{t('cartMiniEmpty')}</p><Link className="button button-secondary" to="/products" onClick={onClose}>{t('catalogExplore')}</Link></div>
+          : <><ul className="mini-cart-list">{cart.items.map(item => <li key={item.productId} className="mini-cart-item">
+            {item.primaryMedia?.kind === 'IMAGE' ? <img src={item.primaryMedia.url} alt="" loading="lazy" /> : <span className="mini-cart-art" aria-hidden="true">◇</span>}
+            <div><Link to={`/products/${item.slug}`} onClick={onClose}>{item.name ?? item.sku}</Link><small>{item.quantity} × {formatVnd(item.price.amount, locale)}</small></div>
+            <button type="button" className="mini-cart-remove" onClick={() => onRemove(item.productId)} aria-label={`${t('cartRemove')}: ${item.name ?? item.sku}`}>×</button>
+          </li>)}</ul><div className="mini-cart-total"><span>{t('cartTotal')}</span><strong>{formatVnd(cart.total.amount, locale)}</strong></div><Link className="button button-primary mini-cart-view" to="/cart" onClick={onClose}>{t('cartMiniView')}</Link></>}
+  </aside>
 }

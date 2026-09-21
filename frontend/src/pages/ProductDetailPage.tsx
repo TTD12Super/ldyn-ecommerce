@@ -42,9 +42,9 @@ export function ProductDetailPage() {
             <p className="eyebrow"><span aria-hidden="true">✦</span> LDYN / 03</p>
             <h1 id="product-title">{data.name}</h1>
             <p className="product-price">{formatVnd(data.price.amount, locale)}</p>
-            {data.availability && <p className={`availability availability-large availability-${data.availability.toLowerCase()}`}><span aria-hidden="true">●</span> {t(`availability_${data.availability}`)}</p>}
+            {data.availability && <div className="product-status"><p className={`availability availability-large availability-${data.availability.toLowerCase()}`}><span aria-hidden="true">●</span> {t(`availability_${data.availability}`)}</p>{data.availability !== 'AVAILABLE' && <p className="product-status-note">{t('shoppingUnavailable')}</p>}</div>}
             <p className="product-detail-note">{t('catalogDetailNote')}</p>
-            <div className="detail-actions"><ShoppingActions product={data} /><CompareButton product={data} /></div>
+            <div className="detail-actions"><ShoppingActions product={data} /><div className="compare-action"><CompareButton product={data} /></div></div>
           </header>
         </div>
         <div className="product-information">
