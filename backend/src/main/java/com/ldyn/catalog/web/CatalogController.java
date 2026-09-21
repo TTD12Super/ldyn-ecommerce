@@ -44,8 +44,8 @@ public class CatalogController {
     }
 
     @GetMapping("/products/facets")
-    public ProductFacetsResponse facets(@RequestParam(defaultValue = "vi") String locale) {
-        return ProductFacetsResponse.from(service.publicFacets(locale));
+    public ProductFacetsResponse facets(@RequestParam MultiValueMap<String, String> parameters) {
+        return ProductFacetsResponse.from(service.publicFacets(ProductDiscovery.parse(parameters)));
     }
 
     @GetMapping("/products/{slug}")

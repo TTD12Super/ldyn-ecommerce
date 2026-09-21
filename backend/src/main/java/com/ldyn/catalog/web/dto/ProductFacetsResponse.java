@@ -17,7 +17,13 @@ public record ProductFacetsResponse(
         List<FacetOption> collections,
         List<FacetOption> categories,
         List<FacetOption> availability,
-        List<FacetOption> hasCertificate) {
+        List<FacetOption> hasCertificate,
+        List<FacetOption> gemstones,
+        List<FacetOption> grades,
+        List<FacetOption> colors,
+        List<FacetOption> stoneOrigins,
+        List<FacetOption> stoneTreatments,
+        List<FacetOption> productTypes) {
 
     public record FacetOption(String value, String label, long count) { }
 
@@ -26,7 +32,8 @@ public record ProductFacetsResponse(
                 values(facets, "primaryColors"), values(facets, "transparencies"), values(facets, "treatments"),
                 values(facets, "jadeClassifications"), values(facets, "origins"), values(facets, "laboratories"),
                 values(facets, "collections"), values(facets, "categories"), values(facets, "availability"),
-                values(facets, "hasCertificate"));
+                values(facets, "hasCertificate"), values(facets, "gemstones"), values(facets, "grades"),
+                values(facets, "colors"), values(facets, "stoneOrigins"), values(facets, "stoneTreatments"), values(facets, "productTypes"));
     }
 
     private static List<FacetOption> values(Map<String, List<FacetRow>> facets, String key) {

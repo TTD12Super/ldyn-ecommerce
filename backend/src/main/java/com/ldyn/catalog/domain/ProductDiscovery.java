@@ -18,7 +18,9 @@ public record ProductDiscovery(
         Set<String> origins, BigDecimal innerDiameterMinMm, BigDecimal innerDiameterMaxMm,
         BigDecimal beadDiameterMinMm, BigDecimal beadDiameterMaxMm,
         BigDecimal minPriceVnd, BigDecimal maxPriceVnd, Boolean hasCertificate,
-        Set<String> laboratories, Set<String> collections, Set<String> categories, String availability) {
+        Set<String> laboratories, Set<String> collections, Set<String> categories, String availability,
+        Set<String> gemstoneTypes, Set<String> stoneGrades, Set<String> stoneColors,
+        Set<String> stoneOrigins, Set<String> stoneTreatments, Set<String> productTypes) {
 
     private static final int MAX_VALUES = 10;
     private static final Pattern SPACE = Pattern.compile("\\s+");
@@ -27,10 +29,13 @@ public record ProductDiscovery(
             "page", "size", "sort", "locale", "q", "jewelryType", "species", "primaryColor",
             "transparency", "treatment", "jadeTreatmentClassification", "origin",
             "innerDiameterMinMm", "innerDiameterMaxMm", "beadDiameterMinMm", "beadDiameterMaxMm",
-            "minPriceVnd", "maxPriceVnd", "hasCertificate", "laboratory", "collection", "category", "availability");
+            "minPriceVnd", "maxPriceVnd", "hasCertificate", "laboratory", "collection", "category", "availability",
+            "gemstoneType", "stoneGrade", "stoneColor", "stoneOrigin", "stoneTreatment", "productType");
     private static final Set<String> JEWELRY = Set.of("BANGLE", "BEAD_BRACELET", "RING", "NECKLACE", "OTHER");
     private static final Set<String> TRANSPARENCY = Set.of("TRANSPARENT", "TRANSLUCENT", "OPAQUE");
     private static final Set<String> JADE = Set.of("A", "B", "C", "B+C");
+    private static final Set<String> GEMSTONE_TYPES = java.util.Arrays.stream(GemstoneType.values()).map(Enum::name).collect(java.util.stream.Collectors.toUnmodifiableSet());
+    private static final Set<String> PRODUCT_TYPES = java.util.Arrays.stream(ProductType.values()).map(Enum::name).collect(java.util.stream.Collectors.toUnmodifiableSet());
 
     public static ProductDiscovery parse(Map<String, List<String>> input) {
         input.keySet().forEach(key -> { if (!ALLOWED.contains(key)) throw CatalogFailure.validation("query"); });
@@ -38,6 +43,13 @@ public record ProductDiscovery(
                 single(input, "sort", "createdAt,desc"), true);
         String locale = CatalogRules.locale(single(input, "locale", "vi"));
         String query = text(single(input, "q", null), "q", 120, true);
+        var gemstoneTypes = values(input, "gemstoneType", value -> controlled(value, GEMSTONE_TYPES, "gemstoneType"));
+        var stoneGrades = values(input, "stoneGrade", value -> controlled(value, GemstoneFacetRegistry.codes(GemstoneFacetKey.GRADE), "stoneGrade"));
+        var stoneColors = values(input, "stoneColor", value -> controlled(value, GemstoneFacetRegistry.codes(GemstoneFacetKey.COLOR), "stoneColor"));
+        var stoneOrigins = values(input, "stoneOrigin", value -> controlled(value, GemstoneFacetRegistry.codes(GemstoneFacetKey.ORIGIN), "stoneOrigin"));
+        var stoneTreatments = values(input, "stoneTreatment", value -> controlled(value, GemstoneFacetRegistry.codes(GemstoneFacetKey.TREATMENT), "stoneTreatment"));
+        var productTypes = values(input, "productType", value -> controlled(value, PRODUCT_TYPES, "productType"));
+        GemstoneFacetRegistry.validate(gemstoneTypes, stoneGrades, stoneColors, stoneOrigins, stoneTreatments);
         var result = new ProductDiscovery(page, locale, query,
                 values(input, "jewelryType", value -> controlled(value, JEWELRY, "jewelryType")),
                 values(input, "species", value -> text(value, "species", 80, false).toLowerCase(Locale.ROOT)),
@@ -53,7 +65,8 @@ public record ProductDiscovery(
                 values(input, "laboratory", value -> text(value, "laboratory", 160, false).toLowerCase(Locale.ROOT)),
                 values(input, "collection", value -> slug(value, "collection")),
                 values(input, "category", value -> slug(value, "category")),
-                availability(single(input, "availability", null)));
+                availability(single(input, "availability", null)), gemstoneTypes, stoneGrades, stoneColors,
+                stoneOrigins, stoneTreatments, productTypes);
         range(result.innerDiameterMinMm, result.innerDiameterMaxMm, "innerDiameterMinMm");
         range(result.beadDiameterMinMm, result.beadDiameterMaxMm, "beadDiameterMinMm");
         range(result.minPriceVnd, result.maxPriceVnd, "minPriceVnd");

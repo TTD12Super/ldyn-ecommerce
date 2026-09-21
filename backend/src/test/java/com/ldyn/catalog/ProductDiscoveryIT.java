@@ -98,6 +98,48 @@ class ProductDiscoveryIT extends CatalogPostgresSupport {
         }
     }
 
+    @Test void supportsControlledGemstoneDiscoveryFiltersAndPublishedOnlyFacets() throws Exception {
+        var admin = admin(); var guest = browser();
+        JsonNode jade = create(admin, "NEW-JADE", "new-jade", "Jade mới", "New jade", "20000000", null, null);
+        discovery(jade, "JADEITE", "BANGLE", Map.of("GRADE", List.of("NEP_BANG"), "COLOR", List.of("YANG_GREEN"), "ORIGIN", List.of("MYANMAR"), "TREATMENT", List.of("A")));
+        publish(admin, jade);
+        JsonNode ruby = create(admin, "NEW-RUBY", "new-ruby", "Ruby mới", "New ruby", "40000000", null, null);
+        discovery(ruby, "RUBY", "RING", Map.of("COLOR", List.of("PINKISH_RED"), "ORIGIN", List.of("MOZAMBIQUE"), "TREATMENT", List.of("HEATED")));
+        publish(admin, ruby);
+        JsonNode draft = create(admin, "NEW-DRAFT", "new-draft", "Nháp", "Draft", "30000000", null, null);
+        discovery(draft, "JADEITE", "BANGLE", Map.of("GRADE", List.of("BANG")));
+
+        assertSlugs(guest, "?gemstoneType=JADEITE&stoneGrade=NEP_BANG&stoneColor=YANG_GREEN&stoneTreatment=A&productType=BANGLE", "new-jade");
+        assertSlugs(guest, "?gemstoneType=JADEITE&stoneGrade=NEP_BANG&stoneGrade=BANG", "new-jade");
+        assertSlugs(guest, "?gemstoneType=RUBY&stoneColor=PINKISH_RED&stoneTreatment=HEATED&productType=RING", "new-ruby");
+        error(guest.getPath("/api/v1/products?gemstoneType=RUBY&stoneGrade=NEP_BANG"), 400, "CATALOG_VALIDATION_FAILED");
+
+        JsonNode facets = json(guest, "/api/v1/products/facets?locale=vi&gemstoneType=JADEITE");
+        assertThat(facets.get("gemstones").toString()).contains("JADEITE");
+        assertThat(facets.get("grades").toString()).contains("NEP_BANG", "Nếp băng").doesNotContain("\"value\":\"BANG\"");
+        assertThat(facets.get("productTypes").toString()).contains("BANGLE");
+    }
+
+    @Test void adminProductWritePathPersistsControlledDiscoveryWithoutReplacingLegacyFields() throws Exception {
+        var admin = admin();
+        var body = product("DISC-WRITE", "discovery-write");
+        body.put("discovery", Map.of("gemstoneType", "JADEITE", "productType", "BANGLE",
+                "grades", List.of("NEP_BANG"), "colors", List.of("YANG_GREEN"),
+                "origins", List.of("MYANMAR"), "treatments", List.of("A")));
+        JsonNode created = createProduct(admin, body);
+        UUID id = UUID.fromString(created.get("id").asText());
+        assertThat(jdbc.queryForObject("SELECT gemstone_type_code FROM product_discovery_profiles WHERE product_id=?", String.class, id)).isEqualTo("JADEITE");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM product_discovery_attributes WHERE product_id=?", Integer.class, id)).isEqualTo(4);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM gemological_profiles WHERE product_id=?", Integer.class, id)).isZero();
+    }
+
+    private void discovery(JsonNode product, String type, String productType, Map<String, List<String>> attributes) {
+        UUID id = UUID.fromString(product.get("id").asText()); Instant now = Instant.now();
+        jdbc.update("INSERT INTO product_discovery_profiles(product_id,gemstone_type_code,product_type_code,created_at,updated_at) VALUES(?,?,?,?,?)",
+                id, type, productType, Timestamp.from(now), Timestamp.from(now));
+        attributes.forEach((key, values) -> values.forEach(value -> jdbc.update("INSERT INTO product_discovery_attributes(product_id,attribute_key,value_code) VALUES(?,?,?)", id, key, value)));
+    }
+
     @Test void v7UpgradesV6AndCreatesOnlyTheMeasuredSearchExtensionAndIndexes() {
         String schema = "search_upgrade_" + UUID.randomUUID().toString().replace("-", "");
         try {
