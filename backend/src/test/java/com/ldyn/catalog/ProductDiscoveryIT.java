@@ -46,6 +46,14 @@ class ProductDiscoveryIT extends CatalogPostgresSupport {
         publish(admin, ring);
         publish(admin, create(admin, "DISC-5", "plain-product", "Trang sức", "Plain piece", "7000000", null, null));
 
+        JsonNode facets = json(guest, "/api/v1/products/facets?locale=vi");
+        assertThat(facets.get("species").toString()).contains("jadeite", "nephrite", "agate");
+        assertThat(facets.get("primaryColors").toString()).contains("green", "lavender", "red");
+        assertThat(facets.get("jewelryTypes").toString()).contains("BANGLE", "BEAD_BRACELET", "RING");
+        assertThat(facets.get("laboratories").toString()).contains("GIA", "NGI").doesNotContain("Private Lab");
+        assertThat(facets.get("collections").toString()).contains("premium-jade", "everyday");
+        assertThat(facets.get("hasCertificate").toString()).contains("true", "false");
+
         JsonNode draft = create(admin, "DISC-DRAFT", "draft-match", "Vòng nháp", "Emerald draft", "20000000", bangles, premium);
         attributes(draft, "jadeite", "green", "TRANSLUCENT", "none", "A", "myanmar", "BANGLE", "56", null);
         JsonNode archived = create(admin, "DISC-ARCH", "archived-match", "Vòng lưu trữ", "Emerald archived", "20000000", bangles, premium);

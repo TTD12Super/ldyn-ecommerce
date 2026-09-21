@@ -12,6 +12,7 @@ import com.ldyn.catalog.web.dto.PageResponse;
 import com.ldyn.catalog.web.dto.PublicProductResponse;
 import com.ldyn.catalog.web.dto.PublicProductSummary;
 import com.ldyn.catalog.web.dto.PublicTaxonomyResponse;
+import com.ldyn.catalog.web.dto.ProductFacetsResponse;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -40,6 +41,11 @@ public class CatalogController {
         var ids = result.items().stream().map(item -> item.product().id()).toList();
         var primary = media.primaryMedia(ids, discovery.locale());
         return PageResponse.from(result, item -> PublicProductSummary.from(item, primary.get(item.product().id())));
+    }
+
+    @GetMapping("/products/facets")
+    public ProductFacetsResponse facets(@RequestParam(defaultValue = "vi") String locale) {
+        return ProductFacetsResponse.from(service.publicFacets(locale));
     }
 
     @GetMapping("/products/{slug}")

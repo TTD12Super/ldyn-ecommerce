@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.LinkedHashMap;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -25,6 +27,7 @@ public class CatalogRepository {
     public record TaxonomyRow(UUID id, String slug, Instant createdAt, Instant updatedAt) { }
     public record LocalizedTaxonomy(TaxonomyRow taxonomy, TaxonomyTranslation translation) { }
     public record ProductContent(List<ProductTranslation> translations, List<UUID> categoryIds, List<UUID> collectionIds) { }
+    public record FacetRow(String facet, String value, String label, long count) { }
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate named;
     public CatalogRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; this.named = new NamedParameterJdbcTemplate(jdbc); }
@@ -87,6 +90,75 @@ public class CatalogRepository {
         return jdbc.query("SELECT p.*,t.locale,t.name,t.description,t.seo_title,t.seo_description" + availabilitySelect()
                         + "FROM products p LEFT JOIN inventory_items i ON i.product_id=p.id LEFT JOIN LATERAL (SELECT COALESCE(SUM(r.quantity),0) AS held FROM inventory_reservations r WHERE r.product_id=p.id AND r.status='ACTIVE' AND r.expires_at>clock_timestamp()) h ON true JOIN product_translations t ON t.product_id=p.id AND t.locale=? "
                         + "WHERE p.status='PUBLISHED' AND p.slug=?", this::localizedProduct, locale, slug).stream().findFirst();
+    }
+    public Map<String, List<FacetRow>> publicFacets(String locale) {
+        String sql = """
+                SELECT facet, value, label, count
+                FROM (
+                    SELECT 'jewelryTypes' AS facet, j.jewelry_type AS value,
+                           initcap(replace(j.jewelry_type, '_', ' ')) AS label, count(DISTINCT p.id) AS count
+                    FROM products p JOIN jewelry_attributes j ON j.product_id=p.id
+                    WHERE p.status='PUBLISHED' GROUP BY j.jewelry_type
+                    UNION ALL
+                    SELECT 'species', g.species, initcap(replace(g.species, '_', ' ')), count(DISTINCT p.id)
+                    FROM products p JOIN gemological_profiles g ON g.product_id=p.id
+                    WHERE p.status='PUBLISHED' AND g.species IS NOT NULL GROUP BY g.species
+                    UNION ALL
+                    SELECT 'primaryColors', g.primary_color, initcap(replace(g.primary_color, '_', ' ')), count(DISTINCT p.id)
+                    FROM products p JOIN gemological_profiles g ON g.product_id=p.id
+                    WHERE p.status='PUBLISHED' AND g.primary_color IS NOT NULL GROUP BY g.primary_color
+                    UNION ALL
+                    SELECT 'transparencies', g.transparency, initcap(replace(g.transparency, '_', ' ')), count(DISTINCT p.id)
+                    FROM products p JOIN gemological_profiles g ON g.product_id=p.id
+                    WHERE p.status='PUBLISHED' AND g.transparency IS NOT NULL GROUP BY g.transparency
+                    UNION ALL
+                    SELECT 'treatments', g.treatment, initcap(replace(g.treatment, '_', ' ')), count(DISTINCT p.id)
+                    FROM products p JOIN gemological_profiles g ON g.product_id=p.id
+                    WHERE p.status='PUBLISHED' AND g.treatment IS NOT NULL GROUP BY g.treatment
+                    UNION ALL
+                    SELECT 'jadeClassifications', g.jade_treatment_classification, g.jade_treatment_classification, count(DISTINCT p.id)
+                    FROM products p JOIN gemological_profiles g ON g.product_id=p.id
+                    WHERE p.status='PUBLISHED' AND g.jade_treatment_classification IS NOT NULL GROUP BY g.jade_treatment_classification
+                    UNION ALL
+                    SELECT 'origins', g.origin, initcap(replace(g.origin, '_', ' ')), count(DISTINCT p.id)
+                    FROM products p JOIN gemological_profiles g ON g.product_id=p.id
+                    WHERE p.status='PUBLISHED' AND g.origin IS NOT NULL GROUP BY g.origin
+                    UNION ALL
+                    SELECT 'laboratories', lower(c.laboratory), c.laboratory, count(DISTINCT p.id)
+                    FROM products p JOIN product_certificates c ON c.product_id=p.id AND c.publicly_visible
+                    WHERE p.status='PUBLISHED' GROUP BY lower(c.laboratory), c.laboratory
+                    UNION ALL
+                    SELECT 'collections', c.slug, coalesce(t.name, c.slug), count(DISTINCT p.id)
+                    FROM products p JOIN product_collections pc ON pc.product_id=p.id
+                    JOIN collections c ON c.id=pc.collection_id
+                    LEFT JOIN collection_translations t ON t.collection_id=c.id AND t.locale=:locale
+                    WHERE p.status='PUBLISHED' GROUP BY c.slug, t.name
+                    UNION ALL
+                    SELECT 'categories', c.slug, coalesce(t.name, c.slug), count(DISTINCT p.id)
+                    FROM products p JOIN product_categories pc ON pc.product_id=p.id
+                    JOIN categories c ON c.id=pc.category_id
+                    LEFT JOIN category_translations t ON t.category_id=c.id AND t.locale=:locale
+                    WHERE p.status='PUBLISHED' GROUP BY c.slug, t.name
+                    UNION ALL
+                    SELECT 'availability', CASE WHEN i.enabled AND i.quantity-i.sold_quantity-COALESCE(h.held,0)>0 THEN 'AVAILABLE' ELSE 'UNAVAILABLE' END,
+                           CASE WHEN i.enabled AND i.quantity-i.sold_quantity-COALESCE(h.held,0)>0 THEN 'Available' ELSE 'Unavailable' END,
+                           count(DISTINCT p.id)
+                    FROM products p LEFT JOIN inventory_items i ON i.product_id=p.id
+                    LEFT JOIN LATERAL (SELECT COALESCE(SUM(r.quantity),0) AS held FROM inventory_reservations r
+                        WHERE r.product_id=p.id AND r.status='ACTIVE' AND r.expires_at>clock_timestamp()) h ON true
+                    WHERE p.status='PUBLISHED' GROUP BY 2,3
+                    UNION ALL
+                    SELECT 'hasCertificate', CASE WHEN c.product_id IS NULL THEN 'false' ELSE 'true' END,
+                           CASE WHEN c.product_id IS NULL THEN 'Without certificate' ELSE 'With certificate' END,
+                           count(DISTINCT p.id)
+                    FROM products p LEFT JOIN product_certificates c ON c.product_id=p.id AND c.publicly_visible
+                    WHERE p.status='PUBLISHED' GROUP BY 2,3
+                ) facets
+                ORDER BY facet, lower(label), value
+                """;
+        return named.query(sql, Map.of("locale", locale), (rs, row) -> new FacetRow(
+                rs.getString("facet"), rs.getString("value"), rs.getString("label"), rs.getLong("count")))
+                .stream().collect(Collectors.groupingBy(FacetRow::facet, LinkedHashMap::new, Collectors.toList()));
     }
     /** Three bounded batch queries for any admin page; no query per product. */
     public Map<UUID, ProductContent> productContent(List<UUID> ids) {
