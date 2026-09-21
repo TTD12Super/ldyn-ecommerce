@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
-import { CatalogRequestError, loadProduct } from '../features/catalog/api'
+import { CatalogRequestError, loadProduct, type ProductMedia } from '../features/catalog/api'
 import { formatVnd } from '../features/catalog/formatPrice'
 import { GemologyDetails } from '../features/catalog/GemologyDetails'
 import { usePageTitle } from '../hooks/usePageTitle'
@@ -19,6 +20,7 @@ export function ProductDetailPage() {
     retry: false, gcTime: 0, staleTime: 0, refetchOnMount: 'always',
   })
   const data = !product.isFetching && product.isSuccess ? product.data : undefined
+  const [activeMedia, setActiveMedia] = useState(0)
   const notFound = product.isError && product.error instanceof CatalogRequestError && product.error.status === 404
   const title = data ? `${data.seoTitle || data.name} — LDYN`
     : t(notFound ? 'catalogNotFoundDocumentTitle' : 'catalogDetailDocumentTitle')
@@ -32,11 +34,8 @@ export function ProductDetailPage() {
       {data ? <>
         <div className="product-detail-layout">
           <div className="product-detail-media">
-            {data.media && data.media.length > 0 ? <div className="product-gallery product-gallery-featured">
-              {data.media.map((item, index) => item.kind === 'VIDEO'
-                ? <video key={item.id ?? item.url} controls preload="metadata" src={item.url} aria-label={item.alt_text ?? `${data.name} ${index + 1}`} />
-                : <img key={item.id ?? item.url} src={item.url} alt={item.alt_text ?? data.name} loading={index === 0 ? 'eager' : 'lazy'} />)}
-            </div> : <div className="detail-art" aria-hidden="true"><span>LDYN</span><strong>◇</strong></div>}
+            {data.media && data.media.length > 0 ? <ProductMediaGallery media={data.media} productName={data.name} activeMedia={activeMedia} setActiveMedia={setActiveMedia} />
+              : <div className="detail-art" aria-hidden="true"><span>LDYN</span><strong>◇</strong></div>}
             <p className="media-caption">{t('catalogMediaCaption')}</p>
           </div>
           <header className="catalog-heading product-detail-heading">
@@ -76,4 +75,26 @@ export function ProductDetailPage() {
       </div>}
     </section>
   )
+}
+
+function ProductMediaGallery({ media, productName, activeMedia, setActiveMedia }: {
+  media: ProductMedia[]; productName: string; activeMedia: number; setActiveMedia: (index: number) => void
+}) {
+  const { t } = useTranslation()
+  const current = media[activeMedia] ?? media[0]!
+  return <div className="product-gallery-shell">
+    <div className="product-gallery-stage">
+      {current.kind === 'VIDEO' ? <video controls preload="metadata" src={current.url} aria-label={current.alt_text ?? `${productName} ${activeMedia + 1}`} />
+        : <img src={current.url} alt={current.alt_text ?? productName} loading={activeMedia === 0 ? 'eager' : 'lazy'} />}
+      {media.length > 1 && <>
+        <button type="button" className="gallery-arrow gallery-arrow-prev" aria-label={t('catalogPreviousMedia')} onClick={() => setActiveMedia((activeMedia - 1 + media.length) % media.length)}>←</button>
+        <button type="button" className="gallery-arrow gallery-arrow-next" aria-label={t('catalogNextMedia')} onClick={() => setActiveMedia((activeMedia + 1) % media.length)}>→</button>
+      </>}
+    </div>
+    {media.length > 1 && <div className="product-gallery-thumbs" role="list" aria-label={t('catalogMediaTitle')}>
+      {media.map((item, index) => <button key={item.id ?? item.url} type="button" className={index === activeMedia ? 'is-active' : ''} aria-label={`${productName} ${index + 1}`} aria-pressed={index === activeMedia} onClick={() => setActiveMedia(index)}>
+        {item.kind === 'VIDEO' ? <span aria-hidden="true">▶</span> : <img src={item.url} alt="" loading="lazy" />}
+      </button>)}
+    </div>}
+  </div>
 }
