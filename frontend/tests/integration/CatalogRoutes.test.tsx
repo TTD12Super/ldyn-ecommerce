@@ -34,6 +34,12 @@ const facets = {
   categories: [{ value: 'test-category', label: 'Danh mục thử nghiệm', count: 1 }],
   availability: [{ value: 'AVAILABLE', label: 'Còn hàng', count: 1 }],
   hasCertificate: [{ value: 'true', label: 'Có chứng thư', count: 1 }],
+  gemstones: [{ value: 'JADEITE', label: 'Phỉ thúy', count: 1 }, { value: 'RUBY', label: 'Ruby', count: 1 }],
+  grades: [{ value: 'NEP_BANG', label: 'Nếp băng', count: 1 }],
+  colors: [{ value: 'YANG_GREEN', label: 'Dương lục', count: 1 }],
+  stoneOrigins: [{ value: 'MYANMAR', label: 'Myanmar', count: 1 }],
+  stoneTreatments: [{ value: 'A', label: 'Loại A', count: 1 }],
+  productTypes: [{ value: 'BANGLE', label: 'Vòng kiềng', count: 2 }],
 }
 
 function json(body: unknown, status = 200): Response {
@@ -110,17 +116,42 @@ describe('catalog routes with router, Query and i18n providers', () => {
       }], 2, 41))))
     vi.stubGlobal('fetch', fetch)
     const user = userEvent.setup()
-    renderCatalog('/products?q=jade&species=jadeite&page=2')
+    renderCatalog('/products?q=jade&species=jadeite&gemstoneType=JADEITE&page=2')
     expect(await screen.findByRole('link', { name: product.name })).toBeVisible()
     expect(screen.getByRole('searchbox', { name: 'Tìm sản phẩm' })).toHaveValue('jade')
-    expect(screen.getByRole('checkbox', { name: /Jadeite/ })).toBeChecked()
+    expect(screen.getByRole('button', { name: /Bộ lọc/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('dialog', { name: 'Bộ lọc' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Bộ lọc/ }))
+    expect(screen.getByRole('dialog', { name: 'Bộ lọc' })).toBeVisible()
+    expect(screen.getByRole('radio', { name: /Phỉ thúy/ })).toBeChecked()
     expect(screen.getByRole('img', { name: 'Vòng ngọc xanh' })).toHaveAttribute('loading', 'lazy')
-    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/q=jade.*species=jadeite.*page=2.*locale=vi/), expect.any(Object))
+    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/q=jade.*species=jadeite.*gemstoneType=JADEITE.*page=2.*locale=vi/), expect.any(Object))
     await user.click(screen.getByRole('checkbox', { name: /Vòng kiềng/ }))
-    await waitFor(() => expect(fetch).toHaveBeenLastCalledWith(expect.stringContaining('jewelryType=BANGLE'), expect.any(Object)))
+    await waitFor(() => expect(fetch).toHaveBeenLastCalledWith(expect.stringContaining('productType=BANGLE'), expect.any(Object)))
     expect(fetch.mock.calls.at(-1)?.[0]).not.toContain('page=2')
+    const callsBeforeClear = fetch.mock.calls.length
     await user.click(screen.getAllByRole('button', { name: 'Xóa bộ lọc' })[0]!)
-    await waitFor(() => expect(fetch).toHaveBeenLastCalledWith(expect.not.stringContaining('q=jade'), expect.any(Object)))
+    await waitFor(() => expect(fetch.mock.calls.slice(callsBeforeClear).some(([url]) => String(url).includes('/products?') && String(url).includes('q=jade'))).toBe(true))
+    expect(fetch.mock.calls.slice(callsBeforeClear).some(([url]) => String(url).includes('/products?') && String(url).includes('species=jadeite'))).toBe(false)
+  })
+
+  it('loads gemstone facets by context, clears child values when switching stone, and closes the drawer with Escape', async () => {
+    const fetch = vi.fn().mockImplementation((url: string) => url.includes('/facets')
+      ? Promise.resolve(json(facets))
+      : Promise.resolve(json(page())))
+    vi.stubGlobal('fetch', fetch)
+    const user = userEvent.setup()
+    renderCatalog('/products?gemstoneType=JADEITE&stoneGrade=NEP_BANG')
+    await user.click(await screen.findByRole('button', { name: /Bộ lọc/ }))
+    expect(screen.getByRole('radio', { name: /Phỉ thúy/ })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /Nếp băng/ })).toBeChecked()
+    expect(fetch.mock.calls.some(([url]) => String(url).includes('facets?locale=vi%26gemstoneType=JADEITE')) || fetch.mock.calls.some(([url]) => String(url).includes('facets?locale=vi&gemstoneType=JADEITE'))).toBe(true)
+    const callsBeforeSwitch = fetch.mock.calls.length
+    await user.click(screen.getByRole('radio', { name: /Ruby/ }))
+    await waitFor(() => expect(fetch.mock.calls.slice(callsBeforeSwitch).some(([url]) => String(url).includes('/facets?locale=vi&gemstoneType=RUBY'))).toBe(true))
+    expect(fetch.mock.calls.slice(callsBeforeSwitch).some(([url]) => String(url).includes('stoneGrade=NEP_BANG'))).toBe(false)
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('button', { name: /Bộ lọc/ })).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('recovers from an empty page after products have been archived', async () => {

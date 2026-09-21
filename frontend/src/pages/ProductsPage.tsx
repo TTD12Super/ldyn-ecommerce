@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
@@ -10,28 +10,72 @@ import { ShoppingActions } from '../features/shopping/ShoppingActions'
 import { CompareButton } from '../features/compare/CompareButton'
 
 type Translate = (key: string, options?: Record<string, unknown>) => string
+type FilterToggle = (name: string, value: string) => void
+
+const RANGE_FILTERS = {
+  innerDiameter: ['innerDiameterMinMm', 'innerDiameterMaxMm'],
+  beadDiameter: ['beadDiameterMinMm', 'beadDiameterMaxMm'],
+  price: ['minPriceVnd', 'maxPriceVnd'],
+} as const
+
+const DISCOVERY_FIELDS = ['gemstoneType', 'stoneGrade', 'stoneColor', 'stoneOrigin', 'stoneTreatment', 'productType'] as const
 
 export function ProductsPage() {
   const { t, i18n } = useTranslation()
   const translate: Translate = (key, options) => t(key as never, options as never) as unknown as string
   const locale = i18n.resolvedLanguage === 'en' ? 'en' : 'vi'
   const [searchParams, setSearchParams] = useSearchParams()
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const filterButtonRef = useRef<HTMLButtonElement>(null)
+  const drawerRef = useRef<HTMLElement>(null)
+  const closeButtonRef = useRef<HTMLButtonElement>(null)
   const requestedPage = Number(searchParams.get('page') ?? '0')
   const page = Number.isSafeInteger(requestedPage) && requestedPage >= 0 ? requestedPage : 0
   const requestKey = searchParams.toString()
+  const selectedGemstones = searchParams.getAll('gemstoneType')
+  const selectedGemstone = selectedGemstones.length === 1 ? selectedGemstones[0] ?? null : null
+
   const products = useQuery({
     queryKey: ['catalog-products', locale, requestKey],
     queryFn: ({ signal }) => loadProducts(locale, searchParams, signal),
     retry: false, gcTime: 0, staleTime: 0, refetchOnMount: 'always',
   })
   const facets = useQuery({
-    queryKey: ['catalog-facets', locale],
-    queryFn: ({ signal }) => loadProductFacets(locale, signal),
+    queryKey: ['catalog-facets', locale, selectedGemstone ?? 'all'],
+    queryFn: ({ signal }) => loadProductFacets(locale, selectedGemstone, signal),
     retry: false, staleTime: 60_000,
   })
   usePageTitle(t('catalogDocumentTitle'))
   usePageDescription(t('catalogIntroduction'))
+
+  useEffect(() => {
+    if (!filtersOpen) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    closeButtonRef.current?.focus()
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setFiltersOpen(false)
+        window.setTimeout(() => filterButtonRef.current?.focus(), 0)
+        return
+      }
+      if (event.key !== 'Tab' || !drawerRef.current) return
+      const focusable = [...drawerRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), summary, [href]')]
+      if (focusable.length === 0) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (!first || !last) return
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => { document.body.style.overflow = previousOverflow; document.removeEventListener('keydown', onKeyDown) }
+  }, [filtersOpen])
+
+  function closeFilters() {
+    setFiltersOpen(false)
+    window.setTimeout(() => filterButtonRef.current?.focus(), 0)
+  }
 
   function update(name: string, value: string) {
     const next = new URLSearchParams(searchParams)
@@ -44,28 +88,49 @@ export function ProductsPage() {
     const next = new URLSearchParams(searchParams)
     const values = next.getAll(name)
     next.delete(name)
-    if (values.includes(value)) values.splice(values.indexOf(value), 1); else values.push(value)
+    if (values.includes(value)) values.splice(values.indexOf(value), 1)
+    else values.push(value)
     values.forEach((entry) => next.append(name, entry))
     next.delete('page')
     setSearchParams(next)
   }
 
-  function removeFilter(name: string, value: string) {
+  function selectGemstone(_name: string, value: string) {
     const next = new URLSearchParams(searchParams)
-    next.delete(name)
-    let removed = false
-    searchParams.getAll(name).forEach((entry) => { if (entry !== value || removed) next.append(name, entry); else removed = true })
+    next.delete('gemstoneType')
+    if (selectedGemstone !== value) next.append('gemstoneType', value)
+    DISCOVERY_FIELDS.slice(1).forEach((field) => next.delete(field))
+    next.delete('page')
+    setSearchParams(next)
+  }
+
+  function removeFilter(name: string, value?: string) {
+    const next = new URLSearchParams(searchParams)
+    if (name in RANGE_FILTERS) RANGE_FILTERS[name as keyof typeof RANGE_FILTERS].forEach((field) => next.delete(field))
+    else if (value === undefined) next.delete(name)
+    else {
+      const remaining = next.getAll(name).filter((entry) => entry !== value)
+      next.delete(name)
+      remaining.forEach((entry) => next.append(name, entry))
+    }
     next.delete('page')
     setSearchParams(next)
   }
 
   function clearFilters() {
-    setSearchParams(new URLSearchParams())
+    const next = new URLSearchParams()
+    const query = searchParams.get('q'); const sort = searchParams.get('sort')
+    if (query) next.set('q', query)
+    if (sort) next.set('sort', sort)
+    setSearchParams(next)
   }
 
-  const filters = [...searchParams.entries()].filter(([name, value]) => name !== 'page' && name !== 'sort' && value)
   const facetData = facets.data
-  const showJadeFilter = searchParams.getAll('species').includes('jadeite') || (facetData?.jadeClassifications.length ?? 0) > 0
+  const activeFilters = buildActiveFilters(searchParams, facetData, translate, locale)
+  const activeCount = activeFilters.length
+  const selectedProductTypes = searchParams.getAll('productType')
+  const showInnerDiameter = selectedProductTypes.length === 0 || selectedProductTypes.includes('BANGLE')
+  const showBeadDiameter = selectedProductTypes.length === 0 || selectedProductTypes.includes('BEAD_BRACELET')
 
   return (
     <section className="catalog-page" aria-labelledby="catalog-title">
@@ -74,152 +139,128 @@ export function ProductsPage() {
         <div><p className="eyebrow"><span aria-hidden="true">✦</span> LDYN / 02</p><h1 id="catalog-title">{t('catalogTitle')}</h1></div>
         <p>{t('catalogIntroduction')}</p>
       </header>
+
       <div className="discovery-bar discovery-toolbar">
-        <label className="search-field"><span className="field-label">{t('catalogSearch')}</span>
-          <input type="search" maxLength={120} value={searchParams.get('q') ?? ''}
-            onChange={(event) => update('q', event.currentTarget.value)} />
-        </label>
-        <label className="sort-field"><span className="field-label">{t('catalogSort')}</span>
-          <select value={searchParams.get('sort') ?? 'createdAt,desc'} onChange={(event) => update('sort', event.currentTarget.value)}>
-            <option value="createdAt,desc">{t('catalogSortNewest')}</option>
-            <option value="sellingPriceVnd,asc">{t('catalogSortPriceAsc')}</option>
-            <option value="sellingPriceVnd,desc">{t('catalogSortPriceDesc')}</option>
-          </select>
-        </label>
-      </div>
-      <button type="button" className="catalog-button mobile-filter-trigger" aria-expanded={mobileFiltersOpen}
-        aria-controls="product-filters" onClick={() => setMobileFiltersOpen(true)}>
-        {t('catalogMobileFilters')} <span>{filters.length > 0 ? `· ${filters.length}` : ''}</span>
-      </button>
-      {mobileFiltersOpen && <button type="button" className="filter-panel-backdrop" aria-label={t('catalogCloseFilters')}
-        onClick={() => setMobileFiltersOpen(false)} />}
-      <section id="product-filters" className={`filter-panel${mobileFiltersOpen ? ' is-open' : ''}`} aria-label={t('catalogFilters')}>
-        <header className="filter-panel-header">
-          <div><p className="eyebrow">LDYN / 02</p><h2>{t('catalogFilters')}</h2></div>
-          <button type="button" className="filter-close-button" onClick={() => setMobileFiltersOpen(false)} aria-label={t('catalogCloseFilters')}>×</button>
-        </header>
-        {facets.isPending && <p className="filter-status" aria-live="polite">{t('catalogFacetsLoading')}</p>}
-        {facets.isError && <p className="filter-status" aria-live="polite">{t('catalogFacetsError')}</p>}
-        <div className="filter-section"><h3>{t('catalogFilterSectionGemstone')}</h3><div className="filter-groups">
-          <FacetGroup label={t('catalogFilterGemology')} name="species" options={facetData?.species ?? []} params={searchParams} onToggle={toggle} t={translate} />
-          <FacetGroup label={t('catalogFilterColor')} name="primaryColor" options={facetData?.primaryColors ?? []} params={searchParams} onToggle={toggle} t={translate} colorSwatches />
-          <FacetGroup label={t('gem_transparency')} name="transparency" options={facetData?.transparencies ?? []} params={searchParams} onToggle={toggle} t={translate} />
-          <FacetGroup label={t('gem_treatment')} name="treatment" options={facetData?.treatments ?? []} params={searchParams} onToggle={toggle} t={translate} />
-          {showJadeFilter && <div><FacetGroup label={t('gem_jadeTreatmentClassification')} name="jadeTreatmentClassification" options={facetData?.jadeClassifications ?? []} params={searchParams} onToggle={toggle} t={translate} />{(facetData?.jadeClassifications.length ?? 0) > 0 && <p className="filter-helper">{t('catalogJadeHelper')}</p>}</div>}
-        </div></div>
-        <div className="filter-section"><h3>{t('catalogFilterSectionJewelry')}</h3><div className="filter-groups">
-          <FacetGroup label={t('catalogFilterJewelry')} name="jewelryType" options={facetData?.jewelryTypes ?? []} params={searchParams} onToggle={toggle} t={translate} />
-          <FacetGroup label={t('gem_origin')} name="origin" options={facetData?.origins ?? []} params={searchParams} onToggle={toggle} t={translate} />
-        </div></div>
-        <div className="filter-section"><h3>{t('catalogFilterSectionCertificate')}</h3><div className="filter-groups">
-          <FacetGroup label={t('catalogCertificate')} name="hasCertificate" options={facetData?.hasCertificate ?? []} params={searchParams} onToggle={toggle} t={translate} />
-          <FacetGroup label={t('catalogLaboratory')} name="laboratory" options={facetData?.laboratories ?? []} params={searchParams} onToggle={toggle} t={translate} />
-        </div></div>
-        <div className="filter-section"><h3>{t('catalogFilterSectionBrowse')}</h3><div className="filter-groups">
-          <FacetGroup label={t('catalogCategory')} name="category" options={facetData?.categories ?? []} params={searchParams} onToggle={toggle} t={translate} />
-          <FacetGroup label={t('catalogCollection')} name="collection" options={facetData?.collections ?? []} params={searchParams} onToggle={toggle} t={translate} />
-          <FacetGroup label={t('catalogAvailability')} name="availability" options={facetData?.availability ?? []} params={searchParams} onToggle={toggle} t={translate} />
-        </div></div>
-        <fieldset className="numeric-filters"><legend>{t('catalogFilterMeasurements')}</legend><div className="numeric-filter-grid">
-          <FilterInput label={t('catalogInnerDiameterMin')} name="innerDiameterMinMm" type="number" params={searchParams} update={update} />
-          <FilterInput label={t('catalogInnerDiameterMax')} name="innerDiameterMaxMm" type="number" params={searchParams} update={update} />
-          <FilterInput label={t('catalogBeadDiameterMin')} name="beadDiameterMinMm" type="number" params={searchParams} update={update} />
-          <FilterInput label={t('catalogBeadDiameterMax')} name="beadDiameterMaxMm" type="number" params={searchParams} update={update} />
-          <FilterInput label={t('catalogPriceMin')} name="minPriceVnd" type="number" step="1" params={searchParams} update={update} />
-          <FilterInput label={t('catalogPriceMax')} name="maxPriceVnd" type="number" step="1" params={searchParams} update={update} />
-        </div></fieldset>
-        <footer className="filter-panel-actions">
-          <button type="button" className="catalog-button catalog-button-quiet" onClick={clearFilters}>{t('catalogClearFilters')}</button>
-          <button type="button" className="catalog-button catalog-button-primary" onClick={() => setMobileFiltersOpen(false)}>{t('catalogShowResults', { count: products.data?.totalElements ?? 0 })}</button>
-        </footer>
-      </section>
-      {filters.length > 0 && <div className="active-filters">
-        <div className="active-filters-heading"><p>{t('catalogActiveFilters')}</p><button type="button" className="text-button" onClick={clearFilters}>{t('catalogClearFilters')}</button></div>
-        <ul>{filters.map(([name, value], index) => <li key={`${name}-${value}-${index}`}><button type="button" onClick={() => removeFilter(name, value)}>{filterName(name, translate)}: {activeValue(name, value, facetData, locale, translate)} <span aria-hidden="true">×</span></button></li>)}</ul>
-      </div>}
-      {products.isFetching || products.isPending ? <p role="status" className="catalog-feedback">{t('catalogLoading')}</p>
-        : products.isError ? <div className="catalog-feedback">
-          <p role="alert">{t('catalogError')}</p>
-          <button className="catalog-button" onClick={() => void products.refetch()}>{t('catalogRetry')}</button>
+        <label className="search-field"><span className="field-label">{t('catalogSearch')}</span><span className="search-input-wrap"><SearchIcon />
+          <input type="search" maxLength={120} aria-label={t('catalogSearch')} placeholder={t('catalogSearchPlaceholder')} value={searchParams.get('q') ?? ''} onChange={(event) => update('q', event.currentTarget.value)} />
+        </span></label>
+        <div className="catalog-toolbar-actions">
+          <button ref={filterButtonRef} type="button" className="filter-trigger" aria-expanded={filtersOpen} aria-controls="product-filters" onClick={() => setFiltersOpen(true)}>
+            <FilterIcon /><span>{t('catalogFilters')}</span>{activeCount > 0 && <span className="filter-count" aria-label={t('catalogActiveCount', { count: activeCount })}>{activeCount}</span>}
+          </button>
+          <label className="sort-field"><span className="field-label">{t('catalogSort')}</span><span className="sort-select-wrap"><select aria-label={t('catalogSort')} value={searchParams.get('sort') ?? 'createdAt,desc'} onChange={(event) => update('sort', event.currentTarget.value)}>
+            <option value="createdAt,desc">{t('catalogSortNewest')}</option><option value="sellingPriceVnd,asc">{t('catalogSortPriceAsc')}</option><option value="sellingPriceVnd,desc">{t('catalogSortPriceDesc')}</option>
+          </select><ChevronIcon /></span></label>
         </div>
-          : <>
-            <p className="result-count" aria-live="polite">{t('catalogResultCount', { count: products.data.totalElements })}</p>
-            {products.data.items.length === 0 ? <div className="catalog-feedback empty-state">
-              <h2>{t(page === 0 ? 'catalogEmptyTitle' : 'catalogEmptyPageTitle')}</h2>
-              <p>{t(page === 0 ? 'catalogEmptyDescription' : 'catalogEmptyPageDescription')}</p>
-            </div> : <ul className="product-grid" aria-label={t('catalogTitle')}>
-              {products.data.items.map((product) => <li key={product.id} className="product-card">
-                <Link className="product-card-link" to={`/products/${product.slug}`} aria-label={product.name}>
-                <div className="product-art">
-                  {product.primaryMedia?.kind === 'IMAGE' ? <img src={product.primaryMedia.url} alt={product.primaryMedia.alt_text ?? product.name} loading="lazy" sizes="(max-width: 480px) 50vw, (max-width: 900px) 33vw, 260px" decoding="async" /> : <span aria-hidden="true">LDYN</span>}
-                  <span className="product-art-index" aria-hidden="true">{product.primaryMedia?.kind === 'VIDEO' ? 'VIDEO' : 'LDYN'}</span>
-                </div>
-                <div className="product-card-body"><div className="product-card-meta"><p className="product-sku">{product.sku}</p>{product.availability && <span className={`availability availability-${product.availability.toLowerCase()}`}>{t(`availability_${product.availability}`)}</span>}</div>
-                <h2>{product.name}</h2>
-                <p className="product-price">{formatVnd(product.price.amount, locale)}</p>
-                </div></Link><div className="card-actions"><ShoppingActions product={product} /><CompareButton product={product} /></div>
-              </li>)}
-            </ul>}
-            {(products.data.totalPages > 1 || page > 0) && <nav className="catalog-pagination" aria-label={t('catalogPagination')}>
-              <button className="catalog-button" disabled={page === 0} onClick={() => update('page', String(page - 1))}>{t('catalogPrevious')}</button>
-              <p aria-live="polite">{t('catalogPageNumber', { page: page + 1 })}</p>
-              <button className="catalog-button" disabled={page + 1 >= products.data.totalPages} onClick={() => update('page', String(page + 1))}>{t('catalogNext')}</button>
-            </nav>}
+      </div>
+
+      {filtersOpen && <button type="button" className="filter-panel-backdrop" aria-label={t('catalogCloseFilters')} onClick={closeFilters} />}
+      <aside ref={drawerRef} id="product-filters" className={`filter-drawer${filtersOpen ? ' is-open' : ''}`} hidden={!filtersOpen} role="dialog" aria-modal="true" aria-labelledby="filter-drawer-title">
+        <header className="filter-panel-header"><div><p className="eyebrow">LDYN / 02</p><h2 id="filter-drawer-title">{t('catalogFilters')}</h2><p className="filter-drawer-intro">{t('catalogFilterHint')}</p></div>
+          <button ref={closeButtonRef} type="button" className="filter-close-button" onClick={closeFilters} aria-label={t('catalogCloseFilters')}><CloseIcon /></button>
+        </header>
+        <div className="filter-drawer-content">
+          {facets.isPending && <p className="filter-status" role="status">{t('catalogFacetsLoading')}</p>}
+          {facets.isError && <p className="filter-status" role="alert">{t('catalogFacetsError')}</p>}
+          <FilterAccordion title={t('catalogFilterGemstone')} defaultOpen>
+            <FacetOptions name="gemstoneType" options={facetData?.gemstones ?? []} params={searchParams} onToggle={selectGemstone} mode="radio" />
+            {selectedGemstones.length > 1 && <p className="filter-helper">{t('catalogChooseOneGemstone')}</p>}
+          </FilterAccordion>
+          {selectedGemstone && <FilterAccordion title={facetData?.gemstones?.find((option) => option.value === selectedGemstone)?.label ?? selectedGemstone} defaultOpen>
+            <GemstoneAttributeFilters facets={facetData} params={searchParams} onToggle={toggle} t={translate} />
+          </FilterAccordion>}
+          <FilterAccordion title={t('catalogFilterProductType')} defaultOpen>
+            <FacetOptions name="productType" options={facetData?.productTypes ?? []} params={searchParams} onToggle={toggle} />
+          </FilterAccordion>
+          <FilterAccordion title={t('catalogFilterSize')}>
+            {showInnerDiameter && <RangeFields title={t('catalogInnerDiameter')} minName="innerDiameterMinMm" maxName="innerDiameterMaxMm" params={searchParams} update={update} t={translate} />}
+            {showBeadDiameter && <RangeFields title={t('catalogBeadDiameter')} minName="beadDiameterMinMm" maxName="beadDiameterMaxMm" params={searchParams} update={update} t={translate} />}
+            {!showInnerDiameter && !showBeadDiameter && <p className="filter-helper">{t('catalogSizeUnavailable')}</p>}
+          </FilterAccordion>
+          <FilterAccordion title={t('catalogFilterPrice')}>
+            <RangeFields title={t('catalogFilterPrice')} minName="minPriceVnd" maxName="maxPriceVnd" params={searchParams} update={update} t={translate} price={true} locale={locale} />
+          </FilterAccordion>
+        </div>
+        <footer className="filter-panel-actions"><button type="button" className="catalog-button catalog-button-quiet" onClick={clearFilters}>{t('catalogClearFilters')}</button>
+          <button type="button" className="catalog-button catalog-button-primary" onClick={closeFilters}>{t('catalogShowResults', { count: products.data?.totalElements ?? 0 })}</button></footer>
+      </aside>
+
+      {activeFilters.length > 0 && <div className="active-filters"><div className="active-filters-heading"><p>{t('catalogActiveFilters')}</p><button type="button" className="text-button" onClick={clearFilters}>{t('catalogClearFilters')}</button></div>
+        <ul>{activeFilters.map((filter) => <li key={filter.key}><button type="button" className="filter-chip" onClick={() => removeFilter(filter.name, filter.value)}><span>{filter.label}</span><XIcon /></button></li>)}</ul></div>}
+
+      {products.isFetching || products.isPending ? <p role="status" className="catalog-feedback">{t('catalogLoading')}</p>
+        : products.isError ? <div className="catalog-feedback"><p role="alert">{t('catalogError')}</p><button className="catalog-button" onClick={() => void products.refetch()}>{t('catalogRetry')}</button></div>
+          : <><p className="result-count" aria-live="polite">{t('catalogResultCount', { count: products.data.totalElements })}</p>
+            {products.data.items.length === 0 ? <div className="catalog-feedback empty-state"><h2>{t(page === 0 ? 'catalogEmptyTitle' : 'catalogEmptyPageTitle')}</h2><p>{t(page === 0 ? 'catalogEmptyDescription' : 'catalogEmptyPageDescription')}</p>{activeCount > 0 && <button type="button" className="catalog-button" onClick={clearFilters}>{t('catalogClearFilters')}</button>}</div>
+              : <ul className="product-grid" aria-label={t('catalogTitle')}>{products.data.items.map((product) => <li key={product.id} className="product-card"><Link className="product-card-link" to={`/products/${product.slug}`} aria-label={product.name}>
+                <div className="product-art">{product.primaryMedia?.kind === 'IMAGE' ? <img src={product.primaryMedia.url} alt={product.primaryMedia.alt_text ?? product.name} loading="lazy" sizes="(max-width: 480px) 50vw, (max-width: 900px) 33vw, 260px" decoding="async" /> : <span aria-hidden="true">LDYN</span>}<span className="product-art-index" aria-hidden="true">{product.primaryMedia?.kind === 'VIDEO' ? 'VIDEO' : 'LDYN'}</span></div>
+                <div className="product-card-body"><div className="product-card-meta"><p className="product-sku">{product.sku}</p>{product.availability && <span className={`availability availability-${product.availability.toLowerCase()}`}>{t(`availability_${product.availability}`)}</span>}</div><h2>{product.name}</h2><p className="product-price">{formatVnd(product.price.amount, locale)}</p></div>
+              </Link><div className="card-actions"><ShoppingActions product={product} /><CompareButton product={product} /></div></li>)}</ul>}
+            {(products.data.totalPages > 1 || page > 0) && <nav className="catalog-pagination" aria-label={t('catalogPagination')}><button className="catalog-button" disabled={page === 0} onClick={() => update('page', String(page - 1))}>{t('catalogPrevious')}</button><p aria-live="polite">{t('catalogPageNumber', { page: page + 1 })}</p><button className="catalog-button" disabled={page + 1 >= products.data.totalPages} onClick={() => update('page', String(page + 1))}>{t('catalogNext')}</button></nav>}
           </>}
     </section>
   )
 }
 
-function FacetGroup({ label, name, options, params, onToggle, t, colorSwatches = false }: {
-  label: string; name: string; options: ProductFacetOption[]; params: URLSearchParams; onToggle: (name: string, value: string) => void
-  t: Translate; colorSwatches?: boolean
-}) {
-  if (options.length === 0) return null
-  return <fieldset className="facet-group"><legend>{label}</legend><div className="facet-options">
-    {options.map((option) => <label key={option.value} className="facet-option">
-      <input type="checkbox" checked={params.getAll(name).includes(option.value)} onChange={() => onToggle(name, option.value)} />
-      {colorSwatches && <span className={`color-swatch color-swatch-${option.value.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} aria-hidden="true" />}
-      <span>{facetOptionLabel(name, option, t, options)}</span><small>{option.count}</small>
-    </label>)}
-  </div></fieldset>
+function FilterAccordion({ title, children, defaultOpen = false }: { title: string; children: ReactNode; defaultOpen?: boolean }) {
+  return <details className="filter-accordion" open={defaultOpen}><summary>{title}<ChevronIcon /></summary><div className="filter-accordion-body">{children}</div></details>
 }
 
-function facetOptionLabel(name: string, option: ProductFacetOption, t: Translate, options: ProductFacetOption[]) {
-  if (name === 'jewelryType' || name === 'transparency') return translationOrValue(t, `gem_${option.value}`, options, option.value)
-  if (name === 'availability') return translationOrValue(t, `availability_${option.value}`, options, option.value)
-  if (name === 'hasCertificate') return option.value === 'true' ? t('catalogCertificateYes') : t('catalogCertificateNo')
-  return option.label
+function GemstoneAttributeFilters({ facets, params, onToggle, t }: { facets: ProductFacets | undefined; params: URLSearchParams; onToggle: FilterToggle; t: Translate }) {
+  const groups = [
+    ['stoneGrade', t('catalogFilterGrade'), facets?.grades ?? []],
+    ['stoneColor', t('catalogFilterColor'), facets?.colors ?? []],
+    ['stoneOrigin', t('catalogFilterOrigin'), facets?.stoneOrigins ?? []],
+    ['stoneTreatment', t('catalogFilterTreatment'), facets?.stoneTreatments ?? []],
+  ] as const
+  return <div className="gemstone-attribute-groups">{groups.map(([name, label, options]) => options.length > 0 && <FacetOptions key={name} name={name} label={label} options={options} params={params} onToggle={onToggle} colorSwatches={name === 'stoneColor'} />)}</div>
 }
 
-function facetLabel(name: string, value: string, facets: ProductFacets | undefined, t: Translate) {
-  if (name === 'jewelryType') return translationOrValue(t, `gem_${value}`, facets?.jewelryTypes, value)
-  if (name === 'transparency') return translationOrValue(t, `gem_${value}`, facets?.transparencies, value)
-  if (name === 'availability') return translationOrValue(t, `availability_${value}`, facets?.availability, value)
-  if (name === 'hasCertificate') return value === 'true' ? t('catalogCertificateYes') : t('catalogCertificateNo')
-  const key = ({ species: 'species', primaryColor: 'primaryColors', treatment: 'treatments', jadeTreatmentClassification: 'jadeClassifications', origin: 'origins', laboratory: 'laboratories', collection: 'collections', category: 'categories' } as Record<string, keyof ProductFacets | undefined>)[name]
-  return key && facets ? facets[key].find((option) => option.value === value)?.label ?? value.replaceAll('_', ' ') : value.replaceAll('_', ' ')
+function FacetOptions({ name, label, options, params, onToggle, mode = 'checkbox', colorSwatches = false }: { name: string; label?: string; options: ProductFacetOption[]; params: URLSearchParams; onToggle: FilterToggle; mode?: 'checkbox' | 'radio'; colorSwatches?: boolean }) {
+  if (options.length === 0) return <p className="filter-empty">—</p>
+  return <fieldset className="facet-group">{label && <legend>{label}</legend>}<div className="facet-options">{options.map((option) => <label key={option.value} className={`facet-option${params.getAll(name).includes(option.value) ? ' is-selected' : ''}`}>
+    <input type={mode} name={mode === 'radio' ? name : undefined} checked={params.getAll(name).includes(option.value)} onChange={() => onToggle(name, option.value)} />
+    {colorSwatches && <span className={`color-swatch color-swatch-${option.value.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} aria-hidden="true" />}
+    <span>{option.label}</span><small>{option.count}</small>
+  </label>)}</div></fieldset>
 }
 
-function activeValue(name: string, value: string, facets: ProductFacets | undefined, locale: 'vi' | 'en', t: Translate) {
-  if (name === 'minPriceVnd') return `${t('catalogFrom')} ${formatVnd(Number(value), locale)}`
-  if (name === 'maxPriceVnd') return `${t('catalogTo')} ${formatVnd(Number(value), locale)}`
-  if (name.includes('DiameterMin')) return `${t('catalogFrom')} ${value} mm`
-  if (name.includes('DiameterMax')) return `${t('catalogTo')} ${value} mm`
-  return facetLabel(name, value, facets, t)
+function RangeFields({ title, minName, maxName, params, update, t, price = false, locale = 'vi' }: { title: string; minName: string; maxName: string; params: URLSearchParams; update: (name: string, value: string) => void; t: Translate; price?: boolean; locale?: 'vi' | 'en' }) {
+  return <fieldset className="range-fields"><legend>{title}</legend><div className="range-fields-grid"><label>{t('catalogFrom')}<input type="number" inputMode="decimal" min="0" step="1" aria-label={title + ' ' + t('catalogFrom')} value={params.get(minName) ?? ''} onChange={(event) => update(minName, event.currentTarget.value)} />{price && params.get(minName) && <small>{formatVnd(Number(params.get(minName)), locale)}</small>}</label><label>{t('catalogTo')}<input type="number" inputMode="decimal" min="0" step="1" aria-label={title + ' ' + t('catalogTo')} value={params.get(maxName) ?? ''} onChange={(event) => update(maxName, event.currentTarget.value)} />{price && params.get(maxName) && <small>{formatVnd(Number(params.get(maxName)), locale)}</small>}</label></div></fieldset>
 }
 
-function translationOrValue(t: (key: string, options?: Record<string, unknown>) => string, key: string, options: ProductFacetOption[] | undefined, value: string) {
-  const translated = t(key)
-  return translated === key ? options?.find((option) => option.value === value)?.label ?? value : translated
+type ActiveFilter = { key: string; name: string; value?: string; label: string }
+
+function buildActiveFilters(params: URLSearchParams, facets: ProductFacets | undefined, t: Translate, locale: 'vi' | 'en'): ActiveFilter[] {
+  const result: ActiveFilter[] = []
+  const excluded = new Set(['page', 'sort', 'q', ...Object.values(RANGE_FILTERS).flat()])
+  for (const [name, value] of params.entries()) if (!excluded.has(name) && value) result.push({ key: `${name}-${value}`, name, value, label: `${filterName(name, t)}: ${facetLabel(name, value, facets)}` })
+  for (const [name, fields] of Object.entries(RANGE_FILTERS)) {
+    const min = params.get(fields[0]); const max = params.get(fields[1])
+    if (min || max) {
+      const unit = name === 'price' ? '' : ' mm'
+      const format = (value: string) => name === 'price' ? formatVnd(Number(value), locale) : value
+      result.push({ key: name, name, label: `${rangeLabel(name, t)}: ${min && max ? `${format(min)}–${format(max)}${unit}` : `${format(min ?? max ?? '')}${unit}`}` })
+    }
+  }
+  return result
+}
+
+function facetLabel(name: string, value: string, facets?: ProductFacets) {
+  const keys: Record<string, keyof ProductFacets> = { gemstoneType: 'gemstones', stoneGrade: 'grades', stoneColor: 'colors', stoneOrigin: 'stoneOrigins', stoneTreatment: 'stoneTreatments', productType: 'productTypes', species: 'species', primaryColor: 'primaryColors', treatment: 'treatments', origin: 'origins', jewelryType: 'jewelryTypes', transparency: 'transparencies', jadeTreatmentClassification: 'jadeClassifications', laboratory: 'laboratories', collection: 'collections', category: 'categories', availability: 'availability', hasCertificate: 'hasCertificate' }
+  const option = keys[name] && facets?.[keys[name]]?.find((item) => item.value === value)
+  return option?.label ?? value.replaceAll('_', ' ')
 }
 
 function filterName(name: string, t: Translate) {
-  const labels: Record<string, string> = { q: t('catalogSearch'), jewelryType: t('catalogFilterJewelry'), species: t('gem_species'), primaryColor: t('catalogFilterColor'), transparency: t('gem_transparency'), treatment: t('gem_treatment'), jadeTreatmentClassification: t('gem_jadeTreatmentClassification'), origin: t('gem_origin'), innerDiameterMinMm: t('catalogInnerDiameterMin'), innerDiameterMaxMm: t('catalogInnerDiameterMax'), beadDiameterMinMm: t('catalogBeadDiameterMin'), beadDiameterMaxMm: t('catalogBeadDiameterMax'), minPriceVnd: t('catalogPriceMin'), maxPriceVnd: t('catalogPriceMax'), hasCertificate: t('catalogCertificate'), laboratory: t('catalogLaboratory'), collection: t('catalogCollection'), category: t('catalogCategory'), availability: t('catalogAvailability') }
+  const labels: Record<string, string> = { gemstoneType: t('catalogFilterGemstone'), stoneGrade: t('catalogFilterGrade'), stoneColor: t('catalogFilterColor'), stoneOrigin: t('catalogFilterOrigin'), stoneTreatment: t('catalogFilterTreatment'), productType: t('catalogFilterProductType'), species: t('catalogLegacySpecies'), primaryColor: t('catalogLegacyColor'), transparency: t('catalogLegacyTransparency'), treatment: t('catalogLegacyTreatment'), origin: t('catalogLegacyOrigin'), jewelryType: t('catalogLegacyJewelry'), jadeTreatmentClassification: t('catalogLegacyTreatment'), laboratory: t('catalogLaboratory'), collection: t('catalogCollection'), category: t('catalogCategory'), availability: t('catalogAvailability'), hasCertificate: t('catalogCertificate') }
   return labels[name] ?? name
 }
 
-function FilterInput({ label, name, params, update, type = 'text', step = '0.001' }: {
-  label: string; name: string; params: URLSearchParams; update: (name: string, value: string) => void; type?: string; step?: string
-}) {
-  return <label>{label}<input type={type} step={type === 'number' ? step : undefined} min={type === 'number' ? '0' : undefined} value={params.get(name) ?? ''} onChange={(event) => update(name, event.currentTarget.value)} /></label>
-}
+function rangeLabel(name: string, t: Translate) { return name === 'price' ? t('catalogFilterPrice') : name === 'beadDiameter' ? t('catalogBeadDiameter') : t('catalogInnerDiameter') }
+
+function SearchIcon() { return <svg className="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 5 5" /></svg> }
+function FilterIcon() { return <svg className="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg> }
+function CloseIcon() { return <svg className="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg> }
+function XIcon() { return <svg className="chip-remove-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg> }
+function ChevronIcon() { return <svg className="chevron-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg> }
