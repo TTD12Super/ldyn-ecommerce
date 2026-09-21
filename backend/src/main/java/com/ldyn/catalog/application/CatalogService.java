@@ -82,6 +82,15 @@ public class CatalogService {
         return new CatalogResult<>(repository.publicProducts(discovery), repository.productCount(discovery), discovery.page());
     }
     @Transactional(readOnly = true)
+    public java.util.Map<String, java.util.List<CatalogRepository.FacetRow>> publicFacets(String locale) {
+        CatalogRules.locale(locale);
+        return repository.publicFacets(locale);
+    }
+    @Transactional(readOnly = true)
+    public java.util.Map<String, java.util.List<CatalogRepository.FacetRow>> publicFacets(ProductDiscovery discovery) {
+        return repository.publicFacets(discovery.locale(), discovery);
+    }
+    @Transactional(readOnly = true)
     public PublicProduct publicProduct(String slug, String locale) {
         CatalogRules.locale(locale);
         var product = repository.publicProduct(slug, locale).orElseThrow(() -> CatalogFailure.missing("PRODUCT"));

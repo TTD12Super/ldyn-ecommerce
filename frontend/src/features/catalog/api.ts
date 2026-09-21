@@ -55,6 +55,27 @@ export interface ProductPage {
   totalPages: number
 }
 
+export interface ProductFacetOption {
+  value: string
+  label: string
+  count: number
+}
+
+export interface ProductFacets {
+  jewelryTypes: ProductFacetOption[]
+  species: ProductFacetOption[]
+  primaryColors: ProductFacetOption[]
+  transparencies: ProductFacetOption[]
+  treatments: ProductFacetOption[]
+  jadeClassifications: ProductFacetOption[]
+  origins: ProductFacetOption[]
+  laboratories: ProductFacetOption[]
+  collections: ProductFacetOption[]
+  categories: ProductFacetOption[]
+  availability: ProductFacetOption[]
+  hasCertificate: ProductFacetOption[]
+}
+
 export class CatalogRequestError extends Error {
   readonly status: number
 
@@ -97,6 +118,17 @@ function isNonNegativeInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 }
 
+function isFacetOption(value: unknown): value is ProductFacetOption {
+  return isRecord(value) && typeof value.value === 'string' && value.value.length > 0
+    && typeof value.label === 'string' && value.label.length > 0 && isNonNegativeInteger(value.count)
+}
+
+function isFacets(value: unknown): value is ProductFacets {
+  const keys: (keyof ProductFacets)[] = ['jewelryTypes', 'species', 'primaryColors', 'transparencies', 'treatments',
+    'jadeClassifications', 'origins', 'laboratories', 'collections', 'categories', 'availability', 'hasCertificate']
+  return isRecord(value) && keys.every((key) => Array.isArray(value[key]) && value[key].every(isFacetOption))
+}
+
 async function request(path: string, signal: AbortSignal): Promise<unknown> {
   const response = await fetch(path, { credentials: 'include', cache: 'no-store', signal })
   if (!response.ok) throw new CatalogRequestError(response.status)
@@ -116,6 +148,12 @@ export async function loadProducts(locale: CatalogLocale, search: URLSearchParam
     throw new CatalogRequestError(502)
   }
   return data as unknown as ProductPage
+}
+
+export async function loadProductFacets(locale: CatalogLocale, signal: AbortSignal): Promise<ProductFacets> {
+  const data = await request(`/api/v1/products/facets?locale=${locale}`, signal)
+  if (!isFacets(data)) throw new CatalogRequestError(502)
+  return data
 }
 
 export async function loadProduct(slug: string, locale: CatalogLocale, signal: AbortSignal): Promise<ProductDetail> {

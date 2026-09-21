@@ -67,3 +67,29 @@ no external search service or more complex UNION query is justified yet.
 Page ordering is deterministic for a fixed dataset, but offset pagination is not
 a snapshot across concurrent writes. Capacity/concurrency claims remain deferred
 to Task 030.
+
+## Controlled gemstone discovery (additive)
+
+V10 adds `product_discovery_profiles` and `product_discovery_attributes` beside
+the existing gemology model. `gemological_profiles` and every legacy filter
+remain authoritative for their original contract; products may have no new
+profile while historical data is reviewed.
+
+New repeated parameters are `gemstoneType`, `stoneGrade`, `stoneColor`,
+`stoneOrigin`, `stoneTreatment`, and `productType` (up to 10 values each).
+Values are uppercase controlled codes. Different dimensions combine with AND;
+repeated values in one dimension combine with OR. A grade, color, origin, or
+treatment must be supported by the selected gemstone type, otherwise the
+existing `CATALOG_VALIDATION_FAILED` envelope is returned. The old `species`,
+`primaryColor`, `treatment`, `origin`, `jewelryType`, certificate, taxonomy,
+price, size, availability, search, sort, and pagination parameters are kept.
+
+`GET /api/v1/products/facets?locale=vi|en` keeps the legacy facet fields and
+adds `gemstones`, `productTypes`, and, when `gemstoneType` is selected,
+`grades`, `colors`, `stoneOrigins`, and `stoneTreatments`. Counts are grouped
+from published products matching the current discovery context; zero-count
+options are omitted. Facet labels are localized by the backend registry.
+
+The V10 backfill only copies exact, known legacy species, jewelry types, jade
+treatment classes, generic colors, and approved origins. Unknown or ambiguous
+legacy values stay in the old columns and are not guessed.

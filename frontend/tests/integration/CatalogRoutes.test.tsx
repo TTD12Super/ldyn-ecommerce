@@ -21,6 +21,21 @@ function page(items: ProductDetail[] = [product], currentPage = 0, totalElements
   return { items, page: currentPage, size: 20, totalElements, totalPages: Math.ceil(totalElements / 20) }
 }
 
+const facets = {
+  jewelryTypes: [{ value: 'BANGLE', label: 'Vòng kiềng', count: 2 }],
+  species: [{ value: 'jadeite', label: 'Jadeite', count: 1 }],
+  primaryColors: [{ value: 'green', label: 'Green', count: 1 }],
+  transparencies: [{ value: 'TRANSLUCENT', label: 'Trong mờ', count: 1 }],
+  treatments: [{ value: 'none', label: 'Không xử lý', count: 1 }],
+  jadeClassifications: [{ value: 'A', label: 'A', count: 1 }],
+  origins: [{ value: 'myanmar', label: 'Myanmar', count: 1 }],
+  laboratories: [{ value: 'gia', label: 'GIA', count: 1 }],
+  collections: [{ value: 'test-collection', label: 'Bộ sưu tập thử nghiệm', count: 1 }],
+  categories: [{ value: 'test-category', label: 'Danh mục thử nghiệm', count: 1 }],
+  availability: [{ value: 'AVAILABLE', label: 'Còn hàng', count: 1 }],
+  hasCertificate: [{ value: 'true', label: 'Có chứng thư', count: 1 }],
+}
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
@@ -36,7 +51,9 @@ afterEach(() => vi.unstubAllGlobals())
 describe('catalog routes with router, Query and i18n providers', () => {
   it('connects the home entry point to a loading and then empty catalog', async () => {
     let respond: ((response: Response) => void) | undefined
-    const fetch = vi.fn(() => new Promise<Response>((resolve) => { respond = resolve }))
+    const fetch = vi.fn((url: string) => url.includes('/facets')
+      ? Promise.resolve(json(facets))
+      : new Promise<Response>((resolve) => { respond = resolve }))
     vi.stubGlobal('fetch', fetch)
     const user = userEvent.setup()
     renderCatalog('/')
@@ -52,13 +69,15 @@ describe('catalog routes with router, Query and i18n providers', () => {
   })
 
   it('retries a failed list request without showing backend error internals', async () => {
-    vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce(json({ message: 'internal database detail' }, 503))
-      .mockResolvedValueOnce(json(page())))
+    const fetch = vi.fn((url: string) => url.includes('/facets')
+      ? Promise.resolve(json(facets))
+      : Promise.resolve(json({ message: 'internal database detail' }, 503)))
+    vi.stubGlobal('fetch', fetch)
     const user = userEvent.setup()
     renderCatalog()
     expect(await screen.findByRole('alert')).toHaveTextContent('Không thể tải sản phẩm. Vui lòng thử lại.')
     expect(screen.queryByText('internal database detail')).not.toBeInTheDocument()
+    fetch.mockImplementationOnce(() => Promise.resolve(json(page())))
     await user.click(screen.getByRole('button', { name: 'Thử lại' }))
     expect(await screen.findByRole('link', { name: product.name })).toHaveAttribute('href', '/products/test-piece')
   })
@@ -84,21 +103,23 @@ describe('catalog routes with router, Query and i18n providers', () => {
   })
 
   it('uses the URL as discovery state, resets pagination and renders primary media safely', async () => {
-    const fetch = vi.fn().mockResolvedValue(json(page([{ ...product,
-      primaryMedia: { kind: 'IMAGE', url: '/api/v1/assets/123e4567-e89b-12d3-a456-426614174000', alt_text: 'Vòng ngọc xanh' },
-    }], 2, 41)))
+    const fetch = vi.fn().mockImplementation((url: string) => url.includes('/facets')
+      ? Promise.resolve(json(facets))
+      : Promise.resolve(json(page([{ ...product,
+        primaryMedia: { kind: 'IMAGE', url: '/api/v1/assets/123e4567-e89b-12d3-a456-426614174000', alt_text: 'Vòng ngọc xanh' },
+      }], 2, 41))))
     vi.stubGlobal('fetch', fetch)
     const user = userEvent.setup()
     renderCatalog('/products?q=jade&species=jadeite&page=2')
     expect(await screen.findByRole('link', { name: product.name })).toBeVisible()
     expect(screen.getByRole('searchbox', { name: 'Tìm sản phẩm' })).toHaveValue('jade')
-    expect(screen.getByRole('textbox', { name: 'Loài đá' })).toHaveValue('jadeite')
+    expect(screen.getByRole('checkbox', { name: /Jadeite/ })).toBeChecked()
     expect(screen.getByRole('img', { name: 'Vòng ngọc xanh' })).toHaveAttribute('loading', 'lazy')
     expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/q=jade.*species=jadeite.*page=2.*locale=vi/), expect.any(Object))
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Loại trang sức' }), 'BANGLE')
+    await user.click(screen.getByRole('checkbox', { name: /Vòng kiềng/ }))
     await waitFor(() => expect(fetch).toHaveBeenLastCalledWith(expect.stringContaining('jewelryType=BANGLE'), expect.any(Object)))
     expect(fetch.mock.calls.at(-1)?.[0]).not.toContain('page=2')
-    await user.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }))
+    await user.click(screen.getAllByRole('button', { name: 'Xóa bộ lọc' })[0]!)
     await waitFor(() => expect(fetch).toHaveBeenLastCalledWith(expect.not.stringContaining('q=jade'), expect.any(Object)))
   })
 

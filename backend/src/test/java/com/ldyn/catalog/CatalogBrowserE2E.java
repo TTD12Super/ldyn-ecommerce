@@ -19,7 +19,7 @@ class CatalogBrowserE2E extends AuthPostgresSupport {
 
     @Test @Timeout(150)
     void adminPublishesBilingualCatalogAndGuestBrowsesThenLosesArchivedProduct() throws Exception {
-        for (String table : new String[]{"gemological_profiles", "jewelry_attributes", "product_categories", "product_collections", "product_translations",
+        for (String table : new String[]{"product_discovery_attributes", "product_discovery_profiles", "gemological_profiles", "jewelry_attributes", "product_categories", "product_collections", "product_translations",
                 "products", "category_translations", "collection_translations", "categories", "collections"}) {
             jdbc.update("DELETE FROM " + table);
         }

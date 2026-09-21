@@ -19,7 +19,7 @@ public abstract class CatalogPostgresSupport extends AuthPostgresSupport {
     @Autowired private RoleService roles;
 
     @BeforeEach void cleanCatalogState() {
-        for (String table : List.of("certificate_attachments", "product_media_translations", "product_media", "stored_objects", "product_certificates")) {
+        for (String table : List.of("product_discovery_attributes", "product_discovery_profiles", "certificate_attachments", "product_media_translations", "product_media", "stored_objects", "product_certificates")) {
             jdbc.update("DELETE FROM " + table);
         }
         for (String table : List.of("gemological_profiles", "jewelry_attributes", "product_categories", "product_collections", "product_translations",

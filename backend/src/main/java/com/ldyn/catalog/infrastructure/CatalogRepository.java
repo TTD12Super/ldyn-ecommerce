@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.LinkedHashMap;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -25,6 +27,7 @@ public class CatalogRepository {
     public record TaxonomyRow(UUID id, String slug, Instant createdAt, Instant updatedAt) { }
     public record LocalizedTaxonomy(TaxonomyRow taxonomy, TaxonomyTranslation translation) { }
     public record ProductContent(List<ProductTranslation> translations, List<UUID> categoryIds, List<UUID> collectionIds) { }
+    public record FacetRow(String facet, String value, String label, long count) { }
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate named;
     public CatalogRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; this.named = new NamedParameterJdbcTemplate(jdbc); }
@@ -38,12 +41,14 @@ public class CatalogRepository {
         jdbc.update("INSERT INTO products(id,sku,slug,status,selling_price_vnd,created_at,updated_at) VALUES(?,?,?,'DRAFT',?,?,?)",
                 id, input.sku(), input.slug(), input.sellingPriceVnd(), Timestamp.from(now), Timestamp.from(now));
         replaceProductContent(id, input);
+        if (input.discovery() != null) replaceDiscovery(id, input.discovery(), now);
         return id;
     }
     public void updateProduct(UUID id, ProductInput input, Instant now) {
         jdbc.update("UPDATE products SET sku=?,selling_price_vnd=?,updated_at=? WHERE id=?",
                 input.sku(), input.sellingPriceVnd(), Timestamp.from(now), id);
         replaceProductContent(id, input);
+        if (input.discovery() != null) replaceDiscovery(id, input.discovery(), now);
     }
     private void replaceProductContent(UUID id, ProductInput input) {
         jdbc.update("DELETE FROM product_translations WHERE product_id=?", id);
@@ -55,6 +60,18 @@ public class CatalogRepository {
         }
         for (UUID category : input.categoryIds()) jdbc.update("INSERT INTO product_categories(product_id,category_id) VALUES(?,?)", id, category);
         for (UUID collection : input.collectionIds()) jdbc.update("INSERT INTO product_collections(product_id,collection_id) VALUES(?,?)", id, collection);
+    }
+    private void replaceDiscovery(UUID id, ProductDiscoveryInput input, Instant now) {
+        jdbc.update("DELETE FROM product_discovery_profiles WHERE product_id=?", id);
+        jdbc.update("INSERT INTO product_discovery_profiles(product_id,gemstone_type_code,product_type_code,created_at,updated_at) VALUES(?,?,?,?,?)",
+                id, input.gemstoneType(), input.productType(), Timestamp.from(now), Timestamp.from(now));
+        for (String value : input.grades()) insertDiscoveryAttribute(id, "GRADE", value);
+        for (String value : input.colors()) insertDiscoveryAttribute(id, "COLOR", value);
+        for (String value : input.origins()) insertDiscoveryAttribute(id, "ORIGIN", value);
+        for (String value : input.treatments()) insertDiscoveryAttribute(id, "TREATMENT", value);
+    }
+    private void insertDiscoveryAttribute(UUID id, String key, String value) {
+        jdbc.update("INSERT INTO product_discovery_attributes(product_id,attribute_key,value_code) VALUES(?,?,?)", id, key, value);
     }
     public void changeStatus(UUID id, ProductStatus status, Instant now) {
         jdbc.update("UPDATE products SET status=?,updated_at=? WHERE id=?", status.name(), Timestamp.from(now), id);
@@ -87,6 +104,99 @@ public class CatalogRepository {
         return jdbc.query("SELECT p.*,t.locale,t.name,t.description,t.seo_title,t.seo_description" + availabilitySelect()
                         + "FROM products p LEFT JOIN inventory_items i ON i.product_id=p.id LEFT JOIN LATERAL (SELECT COALESCE(SUM(r.quantity),0) AS held FROM inventory_reservations r WHERE r.product_id=p.id AND r.status='ACTIVE' AND r.expires_at>clock_timestamp()) h ON true JOIN product_translations t ON t.product_id=p.id AND t.locale=? "
                         + "WHERE p.status='PUBLISHED' AND p.slug=?", this::localizedProduct, locale, slug).stream().findFirst();
+    }
+    public Map<String, List<FacetRow>> publicFacets(String locale) {
+        String sql = """
+                SELECT facet, value, label, count
+                FROM (
+                    SELECT 'jewelryTypes' AS facet, j.jewelry_type AS value,
+                           initcap(replace(j.jewelry_type, '_', ' ')) AS label, count(DISTINCT p.id) AS count
+                    FROM products p JOIN jewelry_attributes j ON j.product_id=p.id
+                    WHERE p.status='PUBLISHED' GROUP BY j.jewelry_type
+                    UNION ALL
+                    SELECT 'species', g.species, initcap(replace(g.species, '_', ' ')), count(DISTINCT p.id)
+                    FROM products p JOIN gemological_profiles g ON g.product_id=p.id
+                    WHERE p.status='PUBLISHED' AND g.species IS NOT NULL GROUP BY g.species
+                    UNION ALL
+                    SELECT 'primaryColors', g.primary_color, initcap(replace(g.primary_color, '_', ' ')), count(DISTINCT p.id)
+                    FROM products p JOIN gemological_profiles g ON g.product_id=p.id
+                    WHERE p.status='PUBLISHED' AND g.primary_color IS NOT NULL GROUP BY g.primary_color
+                    UNION ALL
+                    SELECT 'transparencies', g.transparency, initcap(replace(g.transparency, '_', ' ')), count(DISTINCT p.id)
+                    FROM products p JOIN gemological_profiles g ON g.product_id=p.id
+                    WHERE p.status='PUBLISHED' AND g.transparency IS NOT NULL GROUP BY g.transparency
+                    UNION ALL
+                    SELECT 'treatments', g.treatment, initcap(replace(g.treatment, '_', ' ')), count(DISTINCT p.id)
+                    FROM products p JOIN gemological_profiles g ON g.product_id=p.id
+                    WHERE p.status='PUBLISHED' AND g.treatment IS NOT NULL GROUP BY g.treatment
+                    UNION ALL
+                    SELECT 'jadeClassifications', g.jade_treatment_classification, g.jade_treatment_classification, count(DISTINCT p.id)
+                    FROM products p JOIN gemological_profiles g ON g.product_id=p.id
+                    WHERE p.status='PUBLISHED' AND g.jade_treatment_classification IS NOT NULL GROUP BY g.jade_treatment_classification
+                    UNION ALL
+                    SELECT 'origins', g.origin, initcap(replace(g.origin, '_', ' ')), count(DISTINCT p.id)
+                    FROM products p JOIN gemological_profiles g ON g.product_id=p.id
+                    WHERE p.status='PUBLISHED' AND g.origin IS NOT NULL GROUP BY g.origin
+                    UNION ALL
+                    SELECT 'laboratories', lower(c.laboratory), c.laboratory, count(DISTINCT p.id)
+                    FROM products p JOIN product_certificates c ON c.product_id=p.id AND c.publicly_visible
+                    WHERE p.status='PUBLISHED' GROUP BY lower(c.laboratory), c.laboratory
+                    UNION ALL
+                    SELECT 'collections', c.slug, coalesce(t.name, c.slug), count(DISTINCT p.id)
+                    FROM products p JOIN product_collections pc ON pc.product_id=p.id
+                    JOIN collections c ON c.id=pc.collection_id
+                    LEFT JOIN collection_translations t ON t.collection_id=c.id AND t.locale=:locale
+                    WHERE p.status='PUBLISHED' GROUP BY c.slug, t.name
+                    UNION ALL
+                    SELECT 'categories', c.slug, coalesce(t.name, c.slug), count(DISTINCT p.id)
+                    FROM products p JOIN product_categories pc ON pc.product_id=p.id
+                    JOIN categories c ON c.id=pc.category_id
+                    LEFT JOIN category_translations t ON t.category_id=c.id AND t.locale=:locale
+                    WHERE p.status='PUBLISHED' GROUP BY c.slug, t.name
+                    UNION ALL
+                    SELECT 'availability', CASE WHEN i.enabled AND i.quantity-i.sold_quantity-COALESCE(h.held,0)>0 THEN 'AVAILABLE' ELSE 'UNAVAILABLE' END,
+                           CASE WHEN i.enabled AND i.quantity-i.sold_quantity-COALESCE(h.held,0)>0 THEN 'Available' ELSE 'Unavailable' END,
+                           count(DISTINCT p.id)
+                    FROM products p LEFT JOIN inventory_items i ON i.product_id=p.id
+                    LEFT JOIN LATERAL (SELECT COALESCE(SUM(r.quantity),0) AS held FROM inventory_reservations r
+                        WHERE r.product_id=p.id AND r.status='ACTIVE' AND r.expires_at>clock_timestamp()) h ON true
+                    WHERE p.status='PUBLISHED' GROUP BY 2,3
+                    UNION ALL
+                    SELECT 'hasCertificate', CASE WHEN c.product_id IS NULL THEN 'false' ELSE 'true' END,
+                           CASE WHEN c.product_id IS NULL THEN 'Without certificate' ELSE 'With certificate' END,
+                           count(DISTINCT p.id)
+                    FROM products p LEFT JOIN product_certificates c ON c.product_id=p.id AND c.publicly_visible
+                    WHERE p.status='PUBLISHED' GROUP BY 2,3
+                ) facets
+                ORDER BY facet, lower(label), value
+                """;
+        return named.query(sql, Map.of("locale", locale), (rs, row) -> new FacetRow(
+                rs.getString("facet"), rs.getString("value"), rs.getString("label"), rs.getLong("count")))
+                .stream().collect(Collectors.groupingBy(FacetRow::facet, LinkedHashMap::new, Collectors.toList()));
+    }
+    public Map<String, List<FacetRow>> publicFacets(String locale, ProductDiscovery discovery) {
+        var result = new LinkedHashMap<>(publicFacets(locale));
+        var scoped = discoveryQuery(discovery);
+        var sql = new StringBuilder("WITH scoped AS (SELECT DISTINCT p.id").append(scoped.sql()).append(") ")
+                .append("SELECT 'gemstones' AS facet, d.gemstone_type_code AS value, count(*) AS count FROM scoped s JOIN product_discovery_profiles d ON d.product_id=s.id WHERE d.gemstone_type_code IS NOT NULL GROUP BY d.gemstone_type_code ")
+                .append("UNION ALL SELECT 'productTypes', d.product_type_code, count(*) FROM scoped s JOIN product_discovery_profiles d ON d.product_id=s.id WHERE d.product_type_code IS NOT NULL GROUP BY d.product_type_code");
+        if (!discovery.gemstoneTypes().isEmpty()) {
+            sql.append(" UNION ALL SELECT CASE a.attribute_key WHEN 'GRADE' THEN 'grades' WHEN 'COLOR' THEN 'colors' WHEN 'ORIGIN' THEN 'stoneOrigins' ELSE 'stoneTreatments' END, a.value_code, count(*) FROM scoped s JOIN product_discovery_attributes a ON a.product_id=s.id WHERE a.attribute_key IN ('GRADE','COLOR','ORIGIN','TREATMENT') GROUP BY a.attribute_key,a.value_code");
+        }
+        var options = named.query(sql.toString(), scoped.parameters(), (rs, row) -> {
+            String facet = rs.getString("facet"); String value = rs.getString("value");
+            String label = switch (facet) {
+                case "gemstones" -> GemstoneType.parse(value).label(locale);
+                case "productTypes" -> ProductType.parse(value).label(locale);
+                case "grades" -> GemstoneFacetRegistry.label(GemstoneFacetKey.GRADE, value, locale);
+                case "colors" -> GemstoneFacetRegistry.label(GemstoneFacetKey.COLOR, value, locale);
+                case "stoneOrigins" -> GemstoneFacetRegistry.label(GemstoneFacetKey.ORIGIN, value, locale);
+                default -> GemstoneFacetRegistry.label(GemstoneFacetKey.TREATMENT, value, locale);
+            };
+            return new FacetRow(facet, value, label, rs.getLong("count"));
+        });
+        options.stream().collect(Collectors.groupingBy(FacetRow::facet, LinkedHashMap::new, Collectors.toList())).forEach(result::put);
+        return result;
     }
     /** Three bounded batch queries for any admin page; no query per product. */
     public Map<UUID, ProductContent> productContent(List<UUID> ids) {
@@ -173,6 +283,18 @@ public class CatalogRepository {
                 "EXISTS(SELECT 1 FROM gemological_profiles g WHERE g.product_id=p.id AND g.jade_treatment_classification IN (:jadeClassifications))");
         in(sql, parameters, "origins", search.origins(),
                 "EXISTS(SELECT 1 FROM gemological_profiles g WHERE g.product_id=p.id AND g.origin IN (:origins))");
+        in(sql, parameters, "gemstoneTypes", search.gemstoneTypes(),
+                "EXISTS(SELECT 1 FROM product_discovery_profiles d WHERE d.product_id=p.id AND d.gemstone_type_code IN (:gemstoneTypes))");
+        in(sql, parameters, "stoneGrades", search.stoneGrades(),
+                "EXISTS(SELECT 1 FROM product_discovery_attributes a WHERE a.product_id=p.id AND a.attribute_key='GRADE' AND a.value_code IN (:stoneGrades))");
+        in(sql, parameters, "stoneColors", search.stoneColors(),
+                "EXISTS(SELECT 1 FROM product_discovery_attributes a WHERE a.product_id=p.id AND a.attribute_key='COLOR' AND a.value_code IN (:stoneColors))");
+        in(sql, parameters, "stoneOrigins", search.stoneOrigins(),
+                "EXISTS(SELECT 1 FROM product_discovery_attributes a WHERE a.product_id=p.id AND a.attribute_key='ORIGIN' AND a.value_code IN (:stoneOrigins))");
+        in(sql, parameters, "stoneTreatments", search.stoneTreatments(),
+                "EXISTS(SELECT 1 FROM product_discovery_attributes a WHERE a.product_id=p.id AND a.attribute_key='TREATMENT' AND a.value_code IN (:stoneTreatments))");
+        in(sql, parameters, "productTypes", search.productTypes(),
+                "EXISTS(SELECT 1 FROM product_discovery_profiles d WHERE d.product_id=p.id AND d.product_type_code IN (:productTypes))");
         range(sql, parameters, "innerDiameterMin", search.innerDiameterMinMm(), ">=", "inner_diameter_mm");
         range(sql, parameters, "innerDiameterMax", search.innerDiameterMaxMm(), "<=", "inner_diameter_mm");
         range(sql, parameters, "beadDiameterMin", search.beadDiameterMinMm(), ">=", "bead_diameter_mm");
