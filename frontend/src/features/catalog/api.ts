@@ -74,6 +74,12 @@ export interface ProductFacets {
   categories: ProductFacetOption[]
   availability: ProductFacetOption[]
   hasCertificate: ProductFacetOption[]
+  gemstones?: ProductFacetOption[]
+  grades?: ProductFacetOption[]
+  colors?: ProductFacetOption[]
+  stoneOrigins?: ProductFacetOption[]
+  stoneTreatments?: ProductFacetOption[]
+  productTypes?: ProductFacetOption[]
 }
 
 export class CatalogRequestError extends Error {
@@ -126,7 +132,9 @@ function isFacetOption(value: unknown): value is ProductFacetOption {
 function isFacets(value: unknown): value is ProductFacets {
   const keys: (keyof ProductFacets)[] = ['jewelryTypes', 'species', 'primaryColors', 'transparencies', 'treatments',
     'jadeClassifications', 'origins', 'laboratories', 'collections', 'categories', 'availability', 'hasCertificate']
+  const discoveryKeys: (keyof ProductFacets)[] = ['gemstones', 'grades', 'colors', 'stoneOrigins', 'stoneTreatments', 'productTypes']
   return isRecord(value) && keys.every((key) => Array.isArray(value[key]) && value[key].every(isFacetOption))
+    && discoveryKeys.every((key) => !(key in value) || (Array.isArray(value[key]) && value[key].every(isFacetOption)))
 }
 
 async function request(path: string, signal: AbortSignal): Promise<unknown> {
@@ -150,8 +158,10 @@ export async function loadProducts(locale: CatalogLocale, search: URLSearchParam
   return data as unknown as ProductPage
 }
 
-export async function loadProductFacets(locale: CatalogLocale, signal: AbortSignal): Promise<ProductFacets> {
-  const data = await request(`/api/v1/products/facets?locale=${locale}`, signal)
+export async function loadProductFacets(locale: CatalogLocale, gemstoneType: string | null, signal: AbortSignal): Promise<ProductFacets> {
+  const params = new URLSearchParams({ locale })
+  if (gemstoneType) params.set('gemstoneType', gemstoneType)
+  const data = await request(`/api/v1/products/facets?${params}`, signal)
   if (!isFacets(data)) throw new CatalogRequestError(502)
   return data
 }
