@@ -12,6 +12,11 @@ const typeFields: Record<JewelryType, (keyof Jewelry)[]> = {
   NECKLACE: ['necklaceLengthMm'],
   OTHER: [],
 }
+const stoneGroups: [string, (keyof Gemology)[]][] = [
+  ['gem_groupIdentity', ['species', 'variety', 'primaryColor', 'colorDistribution']],
+  ['gem_groupQuality', ['transparency', 'treatment', 'jadeTreatmentClassification', 'origin']],
+  ['gem_groupDimensions', ['shape', 'cut', 'stoneWeightCt', 'lengthMm', 'widthMm', 'depthMm']],
+]
 
 export function GemologyDetails({ gemology, jewelry }: {
   gemology: Gemology | null | undefined; jewelry: Jewelry | null | undefined
@@ -37,8 +42,11 @@ export function GemologyDetails({ gemology, jewelry }: {
     <p className="gemology-source">{t('gem_gemologySource')}</p>
     {gemology && stoneRows.length > 0 && <section aria-labelledby="gemology-title">
       <h2 id="gemology-title">{t('gem_gemologyTitle')}</h2>
-      <dl className="product-facts">{stoneRows.map(key =>
-        <div key={key}><dt>{t(`gem_${key}`)}</dt><dd>{display(key, gemology[key]!)}</dd></div>)}</dl>
+      {stoneGroups.map(([group, fields]) => {
+        const rows = fields.filter(key => stoneRows.includes(key))
+        return rows.length > 0 && <div className="gemology-group" key={group}><h3>{t(group as never)}</h3><dl className="product-facts">{rows.map(key =>
+          <div key={key}><dt>{t(`gem_${key}`)}</dt><dd>{display(key, gemology[key]!)}</dd></div>)}</dl></div>
+      })}
     </section>}
     {jewelry && <section aria-labelledby="jewelry-title">
       <h2 id="jewelry-title">{t('gem_jewelryTitle')}</h2>

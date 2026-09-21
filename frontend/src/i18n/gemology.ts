@@ -1,6 +1,9 @@
 export const gemologyTranslations = {
   vi: {
     gem_gemologyTitle: "Đặc điểm đá",
+    gem_groupIdentity: "Nhận diện",
+    gem_groupQuality: "Chất lượng & xử lý",
+    gem_groupDimensions: "Hình dạng & số đo",
     gem_jewelryTitle: "Trang sức và số đo",
     gem_gemologySource: "Thông tin do LDYN cung cấp; không thay thế chứng thư kiểm định.",
     gem_species: "Loài đá",
@@ -43,6 +46,9 @@ export const gemologyTranslations = {
   },
   en: {
     gem_gemologyTitle: "Gemology",
+    gem_groupIdentity: "Identity",
+    gem_groupQuality: "Quality & treatment",
+    gem_groupDimensions: "Shape & dimensions",
     gem_jewelryTitle: "Jewelry and measurements",
     gem_gemologySource: "Information provided by LDYN; not a laboratory certificate.",
     gem_species: "Species",
