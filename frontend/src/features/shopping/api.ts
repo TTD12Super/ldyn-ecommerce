@@ -74,7 +74,7 @@ async function mutate(path: string, method: string, body?: unknown): Promise<unk
 export async function loadCart(locale: 'vi' | 'en', signal?: AbortSignal): Promise<Cart> {
   const init: RequestInit = {}; if (signal) init.signal = signal
   const value = await response(`/api/v1/cart?locale=${locale}`, init)
-  if (!isRecord(value) || !Array.isArray(value.items) || !value.items.every(isItem) || !isPrice(value.total)) throw new ShoppingRequestError(502)
+  if (!isRecord(value) || !Array.isArray(value.items) || !value.items.every(isItem) || !isMoney(value.total)) throw new ShoppingRequestError(502)
   return value as unknown as Cart
 }
 export async function addCartItem(productId: string, quantity: number, locale: 'vi' | 'en'): Promise<Cart> {

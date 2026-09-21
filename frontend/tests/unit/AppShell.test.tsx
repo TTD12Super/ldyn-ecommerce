@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import userEvent from '@testing-library/user-event'
 import { I18nextProvider } from 'react-i18next'
 import { MemoryRouter, Route, Routes } from 'react-router'
@@ -11,17 +12,9 @@ describe('AppShell', () => {
   it('provides semantic landmarks, labeled navigation and a keyboard-accessible skip link', async () => {
     const user = userEvent.setup()
 
-    render(
-      <I18nextProvider i18n={createAppI18n()}>
-        <MemoryRouter>
-          <Routes>
-            <Route element={<AppShell />}>
-              <Route path="/" element={<h1>Shell content</h1>} />
-            </Route>
-          </Routes>
-        </MemoryRouter>
-      </I18nextProvider>,
-    )
+    render(<QueryClientProvider client={new QueryClient()}><I18nextProvider i18n={createAppI18n()}>
+      <MemoryRouter><Routes><Route element={<AppShell />}><Route path="/" element={<h1>Shell content</h1>} /></Route></Routes></MemoryRouter>
+    </I18nextProvider></QueryClientProvider>)
 
     expect(within(screen.getByRole('banner')).getByRole('link', { name: 'LDYN' })).toHaveAttribute(
       'href',
