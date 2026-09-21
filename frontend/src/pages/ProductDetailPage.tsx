@@ -85,7 +85,7 @@ function ProductMediaGallery({ media, productName, activeMedia, setActiveMedia }
   return <div className="product-gallery-shell">
     <div className="product-gallery-stage">
       {current.kind === 'VIDEO' ? <video controls preload="metadata" src={current.url} aria-label={current.alt_text ?? `${productName} ${activeMedia + 1}`} />
-        : <img src={current.url} alt={current.alt_text ?? productName} loading={activeMedia === 0 ? 'eager' : 'lazy'} />}
+        : <img src={current.url} alt={current.alt_text ?? productName} loading={activeMedia === 0 ? 'eager' : 'lazy'} sizes="(max-width: 720px) 100vw, 62vw" decoding="async" />}
       {media.length > 1 && <>
         <button type="button" className="gallery-arrow gallery-arrow-prev" aria-label={t('catalogPreviousMedia')} onClick={() => setActiveMedia((activeMedia - 1 + media.length) % media.length)}>←</button>
         <button type="button" className="gallery-arrow gallery-arrow-next" aria-label={t('catalogNextMedia')} onClick={() => setActiveMedia((activeMedia + 1) % media.length)}>→</button>
@@ -93,7 +93,7 @@ function ProductMediaGallery({ media, productName, activeMedia, setActiveMedia }
     </div>
     {media.length > 1 && <div className="product-gallery-thumbs" role="list" aria-label={t('catalogMediaTitle')}>
       {media.map((item, index) => <button key={item.id ?? item.url} type="button" className={index === activeMedia ? 'is-active' : ''} aria-label={`${productName} ${index + 1}`} aria-pressed={index === activeMedia} onClick={() => setActiveMedia(index)}>
-        {item.kind === 'VIDEO' ? <span aria-hidden="true">▶</span> : <img src={item.url} alt="" loading="lazy" />}
+        {item.kind === 'VIDEO' ? <span aria-hidden="true">▶</span> : <img src={item.url} alt="" loading="lazy" decoding="async" />}
       </button>)}
     </div>}
   </div>

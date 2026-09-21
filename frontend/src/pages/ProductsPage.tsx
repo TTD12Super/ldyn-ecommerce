@@ -97,7 +97,7 @@ export function ProductsPage() {
               {products.data.items.map((product) => <li key={product.id} className="product-card">
                 <Link className="product-card-link" to={`/products/${product.slug}`} aria-label={product.name}>
                 <div className="product-art">
-                  {product.primaryMedia?.kind === 'IMAGE' ? <img src={product.primaryMedia.url} alt={product.primaryMedia.alt_text ?? product.name} loading="lazy" /> : <span aria-hidden="true">LDYN</span>}
+                  {product.primaryMedia?.kind === 'IMAGE' ? <img src={product.primaryMedia.url} alt={product.primaryMedia.alt_text ?? product.name} loading="lazy" sizes="(max-width: 480px) 50vw, (max-width: 900px) 33vw, 260px" decoding="async" /> : <span aria-hidden="true">LDYN</span>}
                   <span className="product-art-index" aria-hidden="true">{product.primaryMedia?.kind === 'VIDEO' ? 'VIDEO' : 'LDYN'}</span>
                 </div>
                 <div className="product-card-body"><div className="product-card-meta"><p className="product-sku">{product.sku}</p>{product.availability && <span className={`availability availability-${product.availability.toLowerCase()}`}>{t(`availability_${product.availability}`)}</span>}</div>

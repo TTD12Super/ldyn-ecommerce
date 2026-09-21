@@ -42,7 +42,7 @@ export function AppShell() {
           <span className="wordmark-mark" aria-hidden="true">◇</span>LDYN<span className="wordmark-dot" aria-hidden="true">.</span>
         </Link>
         <button className="menu-toggle" type="button" aria-expanded={menuOpen} aria-controls="primary-navigation"
-          onClick={() => setMenuOpen((open) => !open)}><span className="visually-hidden">{t('menuToggle')}</span><span aria-hidden="true">{menuOpen ? '×' : '☰'}</span></button>
+          onClick={() => setMenuOpen((open) => !open)}><span className="visually-hidden">{t('menuToggle')}</span>{menuOpen ? <CloseIcon /> : <MenuIcon />}</button>
         <div className={`header-controls${menuOpen ? ' is-open' : ''}`}>
           <nav id="primary-navigation" aria-label={t('navigationLabel')}>
             <NavLink className="nav-link" to="/" end onClick={() => setMenuOpen(false)}>{t('homeLink')}</NavLink>
@@ -90,6 +90,8 @@ function CartIcon() { return <Icon><path d="M3 5h2l2.1 10.2a2 2 0 0 0 2 1.6h7.8a
 function HeartIcon() { return <Icon><path d="M20.8 8.8c0 5.2-8.8 10-8.8 10s-8.8-4.8-8.8-10A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.6Z" /></Icon> }
 function CompareIcon() { return <Icon><path d="M7 4v13m0 0-3-3m3 3 3-3M17 20V7m0 0-3 3m3-3 3 3" /></Icon> }
 function UserIcon() { return <Icon><circle cx="12" cy="8" r="3.2" /><path d="M5 20a7 7 0 0 1 14 0" /></Icon> }
+function MenuIcon() { return <svg aria-hidden="true" className="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg> }
+function CloseIcon() { return <svg aria-hidden="true" className="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg> }
 
 function MiniCart({ cart, loading, error, locale, onRemove, onClose }: {
   cart: Cart | undefined; loading: boolean; error: unknown; locale: 'vi' | 'en'; onRemove: (id: string) => void; onClose: () => void
@@ -101,7 +103,7 @@ function MiniCart({ cart, loading, error, locale, onRemove, onClose }: {
       : error || !cart ? <p className="mini-cart-feedback">{error instanceof ShoppingRequestError && error.status === 401 ? t('shoppingSignIn') : t('shoppingError')}</p>
         : cart.items.length === 0 ? <div className="mini-cart-empty"><span aria-hidden="true">◇</span><p>{t('cartMiniEmpty')}</p><Link className="button button-secondary" to="/products" onClick={onClose}>{t('catalogExplore')}</Link></div>
           : <><ul className="mini-cart-list">{cart.items.map(item => <li key={item.productId} className="mini-cart-item">
-            {item.primaryMedia?.kind === 'IMAGE' ? <img src={item.primaryMedia.url} alt="" loading="lazy" /> : <span className="mini-cart-art" aria-hidden="true">◇</span>}
+            {item.primaryMedia?.kind === 'IMAGE' ? <img src={item.primaryMedia.url} alt="" loading="lazy" decoding="async" /> : <span className="mini-cart-art" aria-hidden="true">◇</span>}
             <div><Link to={`/products/${item.slug}`} onClick={onClose}>{item.name ?? item.sku}</Link><small>{item.quantity} × {formatVnd(item.price.amount, locale)}</small></div>
             <button type="button" className="mini-cart-remove" onClick={() => onRemove(item.productId)} aria-label={`${t('cartRemove')}: ${item.name ?? item.sku}`}>×</button>
           </li>)}</ul><div className="mini-cart-total"><span>{t('cartTotal')}</span><strong>{formatVnd(cart.total.amount, locale)}</strong></div><Link className="button button-primary mini-cart-view" to="/cart" onClick={onClose}>{t('cartMiniView')}</Link></>}
