@@ -88,6 +88,19 @@ describe('catalog routes with router, Query and i18n providers', () => {
     expect(await screen.findByRole('link', { name: product.name })).toHaveAttribute('href', '/products/test-piece')
   })
 
+  it('keeps unavailable products browseable with a stable no-media card', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => url.includes('/facets')
+      ? Promise.resolve(json(facets))
+      : Promise.resolve(json(page([{ ...product, availability: 'UNAVAILABLE' as const }])))))
+    renderCatalog()
+    const link = await screen.findByRole('link', { name: product.name })
+    expect(link).toHaveAttribute('href', '/products/test-piece')
+    expect(screen.getByText('Chưa có hình ảnh')).toBeVisible()
+    expect(screen.getByText('Tạm hết')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Hiện không khả dụng' })).toBeDisabled()
+    expect(link.querySelector('button')).toBeNull()
+  })
+
   it('requests pagination and supports keyboard activation of the next page', async () => {
     const fetch = vi.fn().mockImplementation((url: string) => {
       const currentPage = Number(new URL(url, 'http://localhost').searchParams.get('page'))
