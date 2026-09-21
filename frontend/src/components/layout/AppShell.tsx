@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, NavLink, Outlet } from 'react-router'
 import { useTranslation } from 'react-i18next'
@@ -50,7 +50,7 @@ export function AppShell() {
             <NavLink className="nav-link nav-link-utility" to="/wishlist" onClick={() => setMenuOpen(false)}>{t('wishlistTitle')}</NavLink>
             <NavLink className="nav-link nav-link-utility" to="/compare" onClick={() => setMenuOpen(false)}>{t('compareTitle')}</NavLink>
           </nav>
-          <span className="account-status"><span aria-hidden="true">◎</span>{t('accountLabel')}<span className="visually-hidden"> — {t('accountUnavailable')}</span></span>
+          <span className="account-status"><UserIcon />{t('accountLabel')}<span className="visually-hidden"> — {t('accountUnavailable')}</span></span>
         </div>
         <LanguageSelector />
         <div className="header-cart" ref={cartRef}>
@@ -58,13 +58,13 @@ export function AppShell() {
             aria-expanded={cartOpen} aria-haspopup="dialog" onClick={(event) => {
               if (!window.matchMedia('(max-width: 720px)').matches) { event.preventDefault(); setCartOpen((open) => !open) }
             }}>
-            <span aria-hidden="true">▢</span>{cartCount > 0 && <b aria-hidden="true">{cartCount > 99 ? '99+' : cartCount}</b>}
+            <CartIcon />{cartCount > 0 && <b aria-hidden="true">{cartCount > 99 ? '99+' : cartCount}</b>}
           </Link>
           {cartOpen && <MiniCart cart={cart.data} loading={cart.isPending} error={cart.error} locale={locale} onRemove={(id) => remove.mutate(id)} onClose={() => setCartOpen(false)} />}
         </div>
         <div className="mobile-quick-links" aria-label={t('mobileQuickLinks')}>
-          <Link to="/wishlist" aria-label={t('wishlistTitle')}>♡</Link>
-          <Link to="/compare" aria-label={t('compareTitle')}>◇</Link>
+          <Link to="/wishlist" aria-label={t('wishlistTitle')}><HeartIcon /></Link>
+          <Link to="/compare" aria-label={t('compareTitle')}><CompareIcon /></Link>
         </div>
       </header>
       <main id="main-content" className="main-content" tabIndex={-1}>
@@ -82,6 +82,14 @@ export function AppShell() {
     </div>
   )
 }
+
+function Icon({ children }: { children: ReactNode }) {
+  return <svg aria-hidden="true" className="header-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{children}</svg>
+}
+function CartIcon() { return <Icon><path d="M3 5h2l2.1 10.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 1.9-1.4L21 8H6" /><circle cx="10" cy="20" r="1" /><circle cx="18" cy="20" r="1" /></Icon> }
+function HeartIcon() { return <Icon><path d="M20.8 8.8c0 5.2-8.8 10-8.8 10s-8.8-4.8-8.8-10A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.6Z" /></Icon> }
+function CompareIcon() { return <Icon><path d="M7 4v13m0 0-3-3m3 3 3-3M17 20V7m0 0-3 3m3-3 3 3" /></Icon> }
+function UserIcon() { return <Icon><circle cx="12" cy="8" r="3.2" /><path d="M5 20a7 7 0 0 1 14 0" /></Icon> }
 
 function MiniCart({ cart, loading, error, locale, onRemove, onClose }: {
   cart: Cart | undefined; loading: boolean; error: unknown; locale: 'vi' | 'en'; onRemove: (id: string) => void; onClose: () => void

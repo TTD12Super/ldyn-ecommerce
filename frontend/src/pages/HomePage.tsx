@@ -28,6 +28,7 @@ export function HomePage() {
   }, [])
 
   const featured = products.data?.items ?? []
+  const heroProduct = featured.find((product) => product.primaryMedia?.kind === 'IMAGE')
   const gallery = featured.filter((product) => product.primaryMedia?.kind === 'IMAGE')
   const galleryProduct = gallery[galleryIndex % Math.max(gallery.length, 1)]
   const heroSlide = heroSlides[heroIndex] ?? heroSlides[0]
@@ -51,14 +52,14 @@ export function HomePage() {
             <p className="intro-note">{t(`${heroSlide}Copy`)}</p>
             <div className="home-actions"><Link className="button button-primary" to="/products">{t('catalogExplore')} <span aria-hidden="true">→</span></Link><a className="text-link" href="#home-story">{t('homeExploreInfo')} <span aria-hidden="true">↗</span></a></div>
           </div>
-          <div className="home-hero-art" role="img" aria-label={t(`${heroSlide}ArtLabel`)}><div className="jade-orb jade-orb-large" aria-hidden="true" /><div className="jade-orb jade-orb-small" aria-hidden="true" /><div className="hero-art-caption"><span>LDYN / 01</span><span>{t('homeArtCaption')}</span></div></div>
+          <div className="home-hero-art" role="img" aria-label={t(`${heroSlide}ArtLabel`)}>{heroProduct?.primaryMedia ? <img className="hero-product-image" src={heroProduct.primaryMedia.url} alt="" fetchPriority="high" /> : <><div className="jade-orb jade-orb-large" aria-hidden="true" /><div className="jade-orb jade-orb-small" aria-hidden="true" /></>}<div className="hero-art-caption"><span>LDYN / 01</span><span>{t('homeArtCaption')}</span></div></div>
         </div>
         <div className="carousel-controls"><button className="carousel-arrow" type="button" onClick={() => moveHero(-1)} aria-label={t('homePreviousSlide')}>←</button><div className="carousel-dots">{heroSlides.map((slide, index) => <button key={slide} className={index === heroIndex ? 'is-active' : ''} type="button" onClick={() => setHeroIndex(index)} aria-label={t('homeSlideLabel', { count: index + 1 })} aria-current={index === heroIndex ? 'true' : undefined} />)}</div><button className="carousel-arrow" type="button" onClick={() => moveHero(1)} aria-label={t('homeNextSlide')}>→</button></div>
       </section>
 
       <section className="home-section home-category-section" aria-labelledby="home-categories-title">
         <SectionIntro id="home-categories-title" eyebrow={t('homeCategoryEyebrow')} title={t('homeCategoriesTitle')} copy={t('homeCategoriesCopy')} />
-        <div className="category-scroller" tabIndex={0}>{jewelryTypes.map((type) => <Link key={type} className={`category-tile category-tile-${type.toLowerCase()}`} to={`/products?jewelryType=${type}`}><span className="category-art" aria-hidden="true"><span>◇</span></span><span className="category-label">{t(`gem_${type}`)}</span><span className="category-arrow" aria-hidden="true">↗</span></Link>)}</div>
+        <div className="category-scroller" tabIndex={0}>{jewelryTypes.map((type) => <Link key={type} aria-label={t(`gem_${type}`)} className={`category-tile category-tile-${type.toLowerCase()}`} to={`/products?jewelryType=${type}`}><span className="category-art" aria-hidden="true"><span className="category-mark">{type === 'BANGLE' ? '◯' : type === 'BEAD_BRACELET' ? '•••' : type === 'RING' ? '○' : type === 'NECKLACE' ? '⌒' : '◇'}</span></span><span className="category-label">{t(`gem_${type}`)}</span><span className="category-subtitle">{t('homeCategoryExplore')}</span><span className="category-arrow" aria-hidden="true">↗</span></Link>)}</div>
       </section>
 
       <section className="home-section home-featured-section" aria-labelledby="home-featured-title">
