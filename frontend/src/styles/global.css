@@ -544,6 +544,7 @@ body { font-size: 1.03rem; }
 .footer-column { gap: .8rem; }
 .footer-column a, .footer-column span { font-size: .9rem; }
 .footer-muted-link, .footer-column span { color: #c0d1c5 !important; }
+.footer-account { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .footer-bottom { color: #c0d1c5; font-size: .78rem; }
 .product-detail-heading, .shopping-summary { border-color: #cfdad2; }
 .product-detail-heading { padding: clamp(1.25rem, 3vw, 2rem); border: 1px solid #cfdad2; border-radius: var(--radius-md); background: #fff; box-shadow: 0 10px 30px rgba(23, 42, 37, 0.04); }
@@ -600,7 +601,7 @@ body { font-size: 1.03rem; }
   .header-controls nav { display: grid; gap: 0; width: 100%; }
   .nav-link { min-height: 48px; border-bottom: 1px solid var(--line); }
   .nav-link::after { bottom: 0; }
-  .account-status { min-height: 42px; padding-top: 0.65rem; }
+  .header-controls.is-open .account-status { display: inline-flex; min-height: 42px; padding-top: 0.65rem; }
   .site-header > .language-selector { margin-left: auto; }
   .language-selector select { min-width: 52px; padding-inline: 0.35rem; }
   .mobile-quick-links { display: flex; align-items: center; gap: 0; }

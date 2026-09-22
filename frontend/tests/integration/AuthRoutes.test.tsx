@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -25,6 +25,10 @@ describe('customer authentication routes', () => {
     expect(await screen.findByRole('heading', { name: 'Chào mừng trở lại' })).toBeVisible()
     expect(screen.getAllByRole('link', { name: 'Tạo tài khoản' }).some((link) => link.getAttribute('href') === '/register?returnTo=%2Fcheckout')).toBe(true)
     expect(screen.getByLabelText('Email')).toBeVisible()
+    const footer = screen.getByRole('contentinfo')
+    expect(within(footer).getByRole('link', { name: 'Đăng nhập' })).toHaveAttribute('href', '/login')
+    expect(within(footer).getByRole('link', { name: 'Tạo tài khoản' })).toHaveAttribute('href', '/register')
+    expect(within(footer).getByRole('link', { name: 'Quên mật khẩu?' })).toHaveAttribute('href', '/forgot-password')
   })
 
   it('shows a generic forgot-password confirmation', async () => {
