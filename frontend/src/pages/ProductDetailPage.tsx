@@ -9,6 +9,7 @@ import { usePageTitle } from '../hooks/usePageTitle'
 import { usePageDescription } from '../hooks/usePageDescription'
 import { ShoppingActions } from '../features/shopping/ShoppingActions'
 import { CompareButton } from '../features/compare/CompareButton'
+import { getProductFallbackImage } from '../features/catalog/productImage'
 
 export function ProductDetailPage() {
   const { slug = '' } = useParams()
@@ -35,7 +36,8 @@ export function ProductDetailPage() {
         <div className="product-detail-layout">
           <div className="product-detail-media">
             {data.media && data.media.length > 0 ? <ProductMediaGallery media={data.media} productName={data.name} activeMedia={activeMedia} setActiveMedia={setActiveMedia} />
-              : <div className="detail-art" aria-hidden="true"><span>LDYN</span><strong>◇</strong></div>}
+              : getProductFallbackImage(data) ? <div className="detail-art"><img src={getProductFallbackImage(data)} alt={data.name} loading="eager" decoding="async" /></div>
+                : <div className="detail-art" aria-hidden="true"><span>LDYN</span><strong>◇</strong></div>}
             <p className="media-caption">{t('catalogMediaCaption')}</p>
           </div>
           <header className="catalog-heading product-detail-heading">

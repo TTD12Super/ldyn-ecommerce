@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppProviders } from '../../src/app/providers/AppProviders'
 import { AppRoutes } from '../../src/app/router/AppRoutes'
@@ -34,21 +34,27 @@ const facets = {
   categories: [{ value: 'test-category', label: 'Danh mục thử nghiệm', count: 1 }],
   availability: [{ value: 'AVAILABLE', label: 'Còn hàng', count: 1 }],
   hasCertificate: [{ value: 'true', label: 'Có chứng thư', count: 1 }],
-  gemstones: [{ value: 'JADEITE', label: 'Phỉ thúy', count: 1 }, { value: 'RUBY', label: 'Ruby', count: 1 }],
-  grades: [{ value: 'NEP_BANG', label: 'Nếp băng', count: 1 }],
-  colors: [{ value: 'YANG_GREEN', label: 'Dương lục', count: 1 }],
-  stoneOrigins: [{ value: 'MYANMAR', label: 'Myanmar', count: 1 }],
-  stoneTreatments: [{ value: 'A', label: 'Loại A', count: 1 }],
-  productTypes: [{ value: 'BANGLE', label: 'Vòng kiềng', count: 2 }],
+  gemstones: [{ value: 'JADEITE', label: 'Phỉ thúy', count: 1 }, { value: 'RUBY', label: 'Ruby', count: 1 }, { value: 'EMERALD', label: 'Emerald', count: 0 }],
+  grades: [{ value: 'NEP_BANG', label: 'Nếp băng', count: 1 }, { value: 'BANG', label: 'Băng', count: 0 }],
+  colors: [{ value: 'YANG_GREEN', label: 'Dương lục', count: 1 }, { value: 'LAVENDER', label: 'Tím', count: 0 }, { value: 'GREEN_FLOATING_FLOWER', label: 'Lục phiêu hoa', count: 0 }],
+  stoneOrigins: [{ value: 'MYANMAR', label: 'Myanmar', count: 1 }, { value: 'GUATEMALA', label: 'Guatemala', count: 0 }],
+  stoneTreatments: [{ value: 'A', label: 'Loại A', count: 1 }, { value: 'B', label: 'Loại B', count: 0 }],
+  productTypes: [{ value: 'BANGLE', label: 'Vòng kiềng', count: 2 }, { value: 'RING', label: 'Nhẫn', count: 0 }],
 }
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
-function renderCatalog(path = '/products', client = new QueryClient()) {
+function NavigationProbe() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  return <><output data-testid="url">{location.search}</output><button onClick={() => { void navigate(-1) }}>Back</button><button onClick={() => { void navigate(1) }}>Forward</button></>
+}
+
+function renderCatalog(path = '/products', client = new QueryClient(), navigation = false) {
   return render(<AppProviders i18nInstance={createAppI18n()} queryClient={client}>
-    <MemoryRouter initialEntries={[path]}><AppRoutes /></MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>{navigation && <NavigationProbe />}<AppRoutes /></MemoryRouter>
   </AppProviders>)
 }
 
@@ -132,10 +138,14 @@ describe('catalog routes with router, Query and i18n providers', () => {
     renderCatalog('/products?q=jade&species=jadeite&gemstoneType=JADEITE&page=2')
     expect(await screen.findByRole('link', { name: product.name })).toBeVisible()
     expect(screen.getByRole('searchbox', { name: 'Tìm sản phẩm' })).toHaveValue('jade')
-    expect(screen.getByRole('button', { name: /Bộ lọc/ })).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByRole('dialog', { name: 'Bộ lọc' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /Bộ lọc/ }))
-    expect(screen.getByRole('dialog', { name: 'Bộ lọc' })).toBeVisible()
+    expect(screen.queryByRole('region', { name: 'Bộ lọc' })).not.toBeInTheDocument()
+    const filterIcon = screen.getByRole('button', { name: 'Bộ lọc' })
+    expect(filterIcon).toHaveClass('filter-icon-button')
+    expect(filterIcon.querySelector('.filter-icon')).toBeTruthy()
+    expect(filterIcon).toHaveAttribute('aria-expanded', 'false')
+    await user.click(filterIcon)
+    expect(filterIcon).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('region', { name: 'Bộ lọc' })).toBeVisible()
     expect(screen.getByRole('radio', { name: /Phỉ thúy/ })).toBeChecked()
     expect(screen.getByRole('img', { name: 'Vòng ngọc xanh' })).toHaveAttribute('loading', 'lazy')
     expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/q=jade.*species=jadeite.*gemstoneType=JADEITE.*page=2.*locale=vi/), expect.any(Object))
@@ -148,23 +158,198 @@ describe('catalog routes with router, Query and i18n providers', () => {
     expect(fetch.mock.calls.slice(callsBeforeClear).some(([url]) => String(url).includes('/products?') && String(url).includes('species=jadeite'))).toBe(false)
   })
 
-  it('loads gemstone facets by context, clears child values when switching stone, and closes the drawer with Escape', async () => {
+  it('loads gemstone facets by context and clears child values when switching stone', async () => {
     const fetch = vi.fn().mockImplementation((url: string) => url.includes('/facets')
       ? Promise.resolve(json(facets))
       : Promise.resolve(json(page())))
     vi.stubGlobal('fetch', fetch)
     const user = userEvent.setup()
-    renderCatalog('/products?gemstoneType=JADEITE&stoneGrade=NEP_BANG')
-    await user.click(await screen.findByRole('button', { name: /Bộ lọc/ }))
+    renderCatalog('/products?gemstoneType=JADEITE&stoneGrade=NEP_BANG&stoneColor=YANG_GREEN&stoneOrigin=MYANMAR&stoneTreatment=A&productType=BANGLE')
+    await user.click(screen.getByRole('button', { name: 'Bộ lọc' }))
+    await screen.findByRole('radio', { name: /Phỉ thúy/ })
     expect(screen.getByRole('radio', { name: /Phỉ thúy/ })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: /Nếp băng/ })).toBeChecked()
+    const colorOption = screen.getByRole('checkbox', { name: 'Lục phiêu hoa' }).closest('label')
+    expect(colorOption).toHaveClass('color-facet-option')
+    expect(colorOption?.querySelector('.color-swatch')).toBeTruthy()
     expect(fetch.mock.calls.some(([url]) => String(url).includes('facets?locale=vi%26gemstoneType=JADEITE')) || fetch.mock.calls.some(([url]) => String(url).includes('facets?locale=vi&gemstoneType=JADEITE'))).toBe(true)
     const callsBeforeSwitch = fetch.mock.calls.length
     await user.click(screen.getByRole('radio', { name: /Ruby/ }))
     await waitFor(() => expect(fetch.mock.calls.slice(callsBeforeSwitch).some(([url]) => String(url).includes('/facets?locale=vi&gemstoneType=RUBY'))).toBe(true))
-    expect(fetch.mock.calls.slice(callsBeforeSwitch).some(([url]) => String(url).includes('stoneGrade=NEP_BANG'))).toBe(false)
-    await user.keyboard('{Escape}')
-    expect(screen.getByRole('button', { name: /Bộ lọc/ })).toHaveAttribute('aria-expanded', 'false')
+    for (const field of ['stoneGrade', 'stoneColor', 'stoneOrigin', 'stoneTreatment', 'productType']) {
+      expect(fetch.mock.calls.slice(callsBeforeSwitch).some(([url]) => String(url).includes(field + '='))).toBe(false)
+    }
+  })
+
+  it('keeps fixed zero-count options visible and selectable', async () => {
+    const fetch = vi.fn().mockImplementation((url: string) => url.includes('/facets')
+      ? Promise.resolve(json(facets))
+      : Promise.resolve(json(page())))
+    vi.stubGlobal('fetch', fetch)
+    const user = userEvent.setup()
+    renderCatalog('/products?gemstoneType=JADEITE')
+    await user.click(screen.getByRole('button', { name: 'Bộ lọc' }))
+    await screen.findByRole('radio', { name: /Phỉ thúy/ })
+    expect(screen.getByRole('radio', { name: /Emerald/ })).toBeEnabled()
+    expect(screen.getByRole('checkbox', { name: /Băng/ })).toBeEnabled()
+    expect(document.querySelectorAll('.facet-option small')).toHaveLength(0)
+    expect(document.querySelectorAll('.facet-option.is-disabled')).toHaveLength(0)
+    await user.click(screen.getByRole('checkbox', { name: /Băng/ }))
+    await waitFor(() => expect(fetch.mock.calls.at(-1)?.[0]).toContain('stoneGrade=BANG'))
+    const productTypeAccordion = [...document.querySelectorAll('summary')].find((summary) => summary.textContent?.includes('Loại sản phẩm'))
+    await user.click(productTypeAccordion!)
+    expect(screen.getByRole('checkbox', { name: /Nhẫn/ })).toBeEnabled()
+  })
+
+  it('treats a valid no-match combination as an empty result, not a filter error', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => url.includes('/facets')
+      ? Promise.resolve(json(facets))
+      : Promise.resolve(json(page([])))))
+    renderCatalog('/products?gemstoneType=JADEITE&stoneGrade=BANG&productType=RING&minPriceVnd=5000000&maxPriceVnd=10000000')
+    expect(await screen.findByText('0 sản phẩm')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Không có sản phẩm phù hợp' })).toBeVisible()
+    expect(screen.getByText('Không có sản phẩm nào phù hợp với bộ lọc đã chọn.')).toBeVisible()
+    expect(document.querySelector('.filter-panel-backdrop')).toBeNull()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('toggles the filter area without clearing URL selections or active chips', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => url.includes('/facets') ? Promise.resolve(json(facets)) : Promise.resolve(json(page()))))
+    const user = userEvent.setup()
+    renderCatalog('/products?gemstoneType=JADEITE&stoneGrade=BANG', new QueryClient(), true)
+    await screen.findByRole('link', { name: product.name })
+    const filterIcon = screen.getByRole('button', { name: 'Bộ lọc' })
+    expect(filterIcon).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('region', { name: 'Bộ lọc' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Phỉ thúy/)).toBeVisible()
+    await user.click(filterIcon)
+    expect(filterIcon).toHaveAttribute('aria-expanded', 'true')
+    const sizeSummary = screen.getByText('Kích thước', { selector: 'summary' })
+    const sizeDetails = sizeSummary.closest('details')
+    expect(sizeDetails).not.toHaveAttribute('open')
+    await user.click(sizeSummary)
+    expect(sizeDetails).toHaveAttribute('open', '')
+    await user.click(filterIcon)
+    expect(filterIcon).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('region', { name: 'Bộ lọc' })).not.toBeInTheDocument()
+    expect(screen.getByTestId('url')).toHaveTextContent('gemstoneType=JADEITE&stoneGrade=BANG')
+    expect(screen.getByText(/Phỉ thúy/)).toBeVisible()
+  })
+
+  it('commits a free numeric size range on blur', async () => {
+    const fetch = vi.fn().mockImplementation((url: string) => url.includes('/facets')
+      ? Promise.resolve(json(facets))
+      : Promise.resolve(json(page())))
+    vi.stubGlobal('fetch', fetch)
+    const user = userEvent.setup()
+    renderCatalog('/products?productType=BANGLE')
+    await user.click(screen.getByRole('button', { name: 'Bộ lọc' }))
+    await screen.findByRole('region', { name: 'Bộ lọc' })
+    const sizeAccordion = [...document.querySelectorAll('summary')].find((summary) => summary.textContent?.includes('Kích thước'))
+    await user.click(sizeAccordion!)
+    expect(screen.getByRole('group', { name: 'Kích thước' })).toBeVisible()
+    const minimum = screen.getByRole('spinbutton', { name: /Kích thước Từ/ })
+    await user.type(minimum, '52')
+    await user.tab()
+    await waitFor(() => expect(fetch.mock.calls.some(([url]) => String(url).includes('innerDiameterMinMm=52'))).toBe(true))
+  })
+
+  it('keeps size visible without gemstone selection and exposes price step controls', async () => {
+    const fetch = vi.fn().mockImplementation((url: string) => url.includes('/facets') ? Promise.resolve(json(facets)) : Promise.resolve(json(page())))
+    vi.stubGlobal('fetch', fetch)
+    const user = userEvent.setup()
+    renderCatalog('/products')
+    await user.click(screen.getByRole('button', { name: 'Bộ lọc' }))
+    await screen.findByRole('region', { name: 'Bộ lọc' })
+    const sizeSummary = screen.getByText('Kích thước', { selector: 'summary' })
+    expect(sizeSummary).toBeVisible()
+    await user.click(sizeSummary)
+    expect(screen.getByText('mm')).toBeVisible()
+    expect(screen.getByRole('spinbutton', { name: 'Kích thước Từ' })).toBeVisible()
+    expect(screen.getByRole('spinbutton', { name: 'Kích thước Đến' })).toBeVisible()
+    await user.click(screen.getByRole('radio', { name: /Ruby/ }))
+    expect(screen.getByText('Kích thước', { selector: 'summary' })).toBeVisible()
+    await user.click(screen.getByText('Giá (VND)', { selector: 'summary' }))
+    const minimum = screen.getByRole('textbox', { name: 'Giá (VND) Từ' })
+    expect(screen.getByRole('button', { name: 'Tăng giá tối thiểu' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Giảm giá tối thiểu' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Tăng giá tối thiểu' }))
+    expect(minimum).toHaveValue('100.000')
+    await user.click(screen.getByRole('button', { name: 'Tăng giá tối thiểu' }))
+    expect(minimum).toHaveValue('200.000')
+    await user.click(screen.getByRole('button', { name: 'Giảm giá tối thiểu' }))
+    expect(minimum).toHaveValue('100.000')
+    await user.clear(minimum)
+    await user.type(minimum, '15500000{Enter}')
+    expect(minimum).toHaveValue('15.500.000')
+    expect(fetch.mock.calls.some(([url]) => String(url).includes('minPriceVnd=15500000'))).toBe(true)
+  })
+
+  it('keeps free size values when switching to a compatible bead product type', async () => {
+    const beadFacets = { ...facets, productTypes: [...facets.productTypes, { value: 'BEAD_BRACELET', label: 'Vòng hạt', count: 1 }] }
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => url.includes('/facets') ? Promise.resolve(json(beadFacets)) : Promise.resolve(json(page()))))
+    const user = userEvent.setup()
+    renderCatalog('/products?innerDiameterMinMm=52&innerDiameterMaxMm=60', new QueryClient(), true)
+    await user.click(screen.getByRole('button', { name: 'Bộ lọc' }))
+    await screen.findByRole('region', { name: 'Bộ lọc' })
+    await user.click(screen.getByText('Kích thước', { selector: 'summary' }))
+    expect(screen.getByRole('spinbutton', { name: 'Kích thước Từ' })).toHaveValue(52)
+    expect(screen.getByRole('spinbutton', { name: 'Kích thước Đến' })).toHaveValue(60)
+    await user.click(screen.getByRole('checkbox', { name: 'Vòng hạt' }))
+    expect(screen.getByTestId('url')).toHaveTextContent('beadDiameterMinMm=52&beadDiameterMaxMm=60')
+    expect(screen.getByTestId('url')).not.toHaveTextContent('innerDiameterMinMm')
+  })
+
+  it('preserves both numeric bounds and commits Enter plus blur only once through Back/Forward', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => Promise.resolve(json(url.includes('/facets') ? facets : page()))))
+    const user = userEvent.setup()
+    renderCatalog('/products?productType=BANGLE&q=jade&sort=sellingPriceVnd,asc', new QueryClient(), true)
+    await user.click(screen.getByRole('button', { name: 'Bộ lọc' }))
+    await screen.findByRole('region', { name: 'Bộ lọc' })
+    await user.click(screen.getByText('Kích thước', { selector: 'summary' }))
+    const minimum = screen.getByRole('spinbutton', { name: 'Kích thước Từ' })
+    const maximum = screen.getByRole('spinbutton', { name: 'Kích thước Đến' })
+    expect(screen.getByText('mm')).toBeVisible()
+    await user.type(minimum, '52{Enter}')
+    await user.type(maximum, '58{Enter}')
+    await user.tab()
+    expect(minimum).toHaveValue(52)
+    expect(maximum).toHaveValue(58)
+    expect(screen.getByTestId('url')).toHaveTextContent('innerDiameterMinMm=52&innerDiameterMaxMm=58')
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByTestId('url')).toHaveTextContent('innerDiameterMinMm=52')
+    expect(screen.getByTestId('url')).not.toHaveTextContent('innerDiameterMaxMm')
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByTestId('url')).not.toHaveTextContent('innerDiameterMinMm')
+    await user.click(screen.getByRole('button', { name: 'Forward' }))
+    await user.click(screen.getByRole('button', { name: 'Forward' }))
+    const reopenedFilterIcon = screen.getByRole('button', { name: 'Bộ lọc' })
+    if (reopenedFilterIcon.getAttribute('aria-expanded') !== 'true') await user.click(reopenedFilterIcon)
+    await screen.findByRole('region', { name: 'Bộ lọc' })
+    expect(screen.getByRole('spinbutton', { name: 'Kích thước Từ' })).toHaveValue(52)
+    expect(screen.getByRole('spinbutton', { name: 'Kích thước Đến' })).toHaveValue(58)
+    await user.click(screen.getByText('Giá (VND)', { selector: 'summary' }))
+    await user.type(screen.getByRole('textbox', { name: 'Giá (VND) Từ' }), '1000000')
+    await user.type(screen.getByRole('textbox', { name: 'Giá (VND) Đến' }), '2000000')
+    await user.tab()
+    expect(screen.getByTestId('url')).toHaveTextContent('minPriceVnd=1000000&maxPriceVnd=2000000')
+    expect(screen.getByRole('textbox', { name: 'Giá (VND) Từ' })).toHaveAttribute('step', '100000')
+    expect(screen.getByRole('textbox', { name: 'Giá (VND) Từ' })).toHaveValue('1.000.000')
+    const search = screen.getByRole('searchbox', { name: 'Tìm sản phẩm' })
+    await user.clear(search)
+    await user.type(search, 'ruby{Enter}')
+    await user.tab()
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    expect(search).toHaveValue('jade')
+    await user.click(screen.getByRole('button', { name: 'Forward' }))
+    expect(search).toHaveValue('ruby')
+    const filterIconBeforeClear = screen.getByRole('button', { name: 'Bộ lọc' })
+    if (filterIconBeforeClear.getAttribute('aria-expanded') !== 'true') await user.click(filterIconBeforeClear)
+    await screen.findByRole('region', { name: 'Bộ lọc' })
+    await user.click(screen.getAllByRole('button', { name: 'Xóa bộ lọc' })[0]!)
+    expect(screen.getByTestId('url')).toHaveTextContent('?q=ruby&sort=sellingPriceVnd%2Casc')
+    expect(screen.getByRole('textbox', { name: 'Giá (VND) Từ' })).toHaveValue('')
+    expect(screen.getByRole('textbox', { name: 'Giá (VND) Đến' })).toHaveValue('')
   })
 
   it('recovers from an empty page after products have been archived', async () => {
