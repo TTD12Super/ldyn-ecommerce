@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, NavLink, Outlet } from 'react-router'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { LanguageSelector } from '../ui/LanguageSelector'
 import { formatVnd } from '../../features/catalog/formatPrice'
 import { loadCart, removeCartItem, ShoppingRequestError, type Cart } from '../../features/shopping/api'
+import { logout } from '../../features/auth/api'
+import { clearCustomerQueries, useCurrentUser } from '../../features/auth/session'
 
 export function AppShell() {
   const { t, i18n } = useTranslation()
@@ -12,8 +14,13 @@ export function AppShell() {
   const locale = language === 'en' ? 'en' : 'vi'
   const [menuOpen, setMenuOpen] = useState(false)
   const [cartOpen, setCartOpen] = useState(false)
+  const [accountOpen, setAccountOpen] = useState(false)
   const cartRef = useRef<HTMLDivElement>(null)
+  const accountRef = useRef<HTMLDivElement>(null)
   const client = useQueryClient()
+  const navigate = useNavigate()
+  const current = useCurrentUser()
+  const logoutMutation = useMutation({ mutationFn: logout, onSuccess: () => { clearCustomerQueries(client); setMenuOpen(false); setCartOpen(false); setAccountOpen(false); void navigate('/') } })
   const cart = useQuery({ queryKey: ['cart', locale], queryFn: ({ signal }) => loadCart(locale, signal), enabled: cartOpen, retry: false, staleTime: 30_000 })
   const remove = useMutation({ mutationFn: removeCartItem, onSuccess: () => client.invalidateQueries({ queryKey: ['cart', locale] }) })
   const cartCount = cart.data?.items.reduce((total, item) => total + item.quantity, 0) ?? 0
@@ -30,6 +37,15 @@ export function AppShell() {
     document.addEventListener('keydown', escape)
     return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', escape) }
   }, [cartOpen])
+
+  useEffect(() => {
+    if (!accountOpen) return
+    const close = (event: PointerEvent) => { if (!accountRef.current?.contains(event.target as Node)) setAccountOpen(false) }
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setAccountOpen(false) }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', escape)
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', escape) }
+  }, [accountOpen])
 
   return (
     <div className="app-shell">
@@ -50,7 +66,19 @@ export function AppShell() {
             <NavLink className="nav-link nav-link-utility" to="/wishlist" onClick={() => setMenuOpen(false)}>{t('wishlistTitle')}</NavLink>
             <NavLink className="nav-link nav-link-utility" to="/compare" onClick={() => setMenuOpen(false)}>{t('compareTitle')}</NavLink>
           </nav>
-          <span className="account-status"><UserIcon />{t('accountLabel')}<span className="visually-hidden"> — {t('accountUnavailable')}</span></span>
+          <div className="account-menu-wrap" ref={accountRef}>
+            <button className="account-trigger" type="button" aria-expanded={accountOpen} aria-controls="account-menu" onClick={() => setAccountOpen(open => !open)}>
+              <UserIcon /><span>{t('accountLabel')}</span><ChevronIcon open={accountOpen} />
+            </button>
+            {accountOpen && <div className="account-menu" id="account-menu" role="menu">
+              {current.data ? <><span className="account-menu-email" role="presentation">{current.data.email}</span><button className="account-menu-item" type="button" role="menuitem" onClick={() => logoutMutation.mutate()} disabled={logoutMutation.isPending}>{logoutMutation.isPending ? t('authSigningOut') : t('authLogout')}</button></>
+                : <><Link className="account-menu-item" role="menuitem" to="/login" onClick={() => setAccountOpen(false)}>{t('authLoginAction')}</Link><Link className="account-menu-item" role="menuitem" to="/register" onClick={() => setAccountOpen(false)}>{t('authRegisterAction')}</Link><Link className="account-menu-item account-menu-muted" role="menuitem" to="/forgot-password" onClick={() => setAccountOpen(false)}>{t('authForgotPassword')}</Link></>}
+            </div>}
+          </div>
+          <div className="mobile-account-links">
+            {current.data ? <><span className="mobile-account-email">{current.data.email}</span><button className="account-action" type="button" onClick={() => logoutMutation.mutate()} disabled={logoutMutation.isPending}>{logoutMutation.isPending ? t('authSigningOut') : t('authLogout')}</button></>
+              : <><Link to="/login" onClick={() => setMenuOpen(false)}>{t('authLoginAction')}</Link><Link to="/register" onClick={() => setMenuOpen(false)}>{t('authRegisterAction')}</Link><Link to="/forgot-password" onClick={() => setMenuOpen(false)}>{t('authForgotPassword')}</Link></>}
+          </div>
         </div>
         <LanguageSelector />
         <div className="header-cart" ref={cartRef}>
@@ -75,7 +103,7 @@ export function AppShell() {
           <div className="footer-intro"><span className="footer-brand">LDYN<span aria-hidden="true">.</span></span><p>{t('siteDescription')}</p><p className="footer-neutral-copy">{t('footerNeutralCopy')}</p></div>
           <div className="footer-column"><h2 id="footer-shop-title">{t('footerShopTitle')}</h2><Link to="/products">{t('catalogTitle')}</Link><Link to="/compare">{t('compareTitle')}</Link><Link to="/wishlist">{t('wishlistTitle')}</Link></div>
           <div className="footer-column"><h2 id="footer-information-title">{t('footerInformationTitle')}</h2><Link to="/products">{t('footerGemologyLink')}</Link><span>{t('footerCertificateNote')}</span></div>
-          <div className="footer-column"><h2 id="footer-customer-title">{t('footerCustomerTitle')}</h2><Link to="/cart">{t('cartTitle')}</Link><span className="footer-muted-link">{t('accountLabel')}<span className="visually-hidden"> — {t('accountUnavailable')}</span></span></div>
+          <div className="footer-column"><h2 id="footer-customer-title">{t('footerCustomerTitle')}</h2><Link to="/cart">{t('cartTitle')}</Link>{current.data ? <span className="footer-account">{current.data.email}</span> : <><Link to="/login">{t('authLoginAction')}</Link><Link to="/register">{t('authRegisterAction')}</Link></>}<Link to="/forgot-password">{t('authForgotPassword')}</Link></div>
         </div>
         <div className="footer-bottom"><span>© LDYN</span><span>{t('openingNote')}</span></div>
       </footer>
@@ -90,6 +118,7 @@ function CartIcon() { return <Icon><path d="M3 5h2l2.1 10.2a2 2 0 0 0 2 1.6h7.8a
 function HeartIcon() { return <Icon><path d="M20.8 8.8c0 5.2-8.8 10-8.8 10s-8.8-4.8-8.8-10A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.6Z" /></Icon> }
 function CompareIcon() { return <Icon><path d="M7 4v13m0 0-3-3m3 3 3-3M17 20V7m0 0-3 3m3-3 3 3" /></Icon> }
 function UserIcon() { return <Icon><circle cx="12" cy="8" r="3.2" /><path d="M5 20a7 7 0 0 1 14 0" /></Icon> }
+function ChevronIcon({ open }: { open: boolean }) { return <svg aria-hidden="true" className={`account-chevron${open ? ' is-open' : ''}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="m4 6 4 4 4-4" /></svg> }
 function MenuIcon() { return <svg aria-hidden="true" className="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg> }
 function CloseIcon() { return <svg aria-hidden="true" className="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg> }
 
