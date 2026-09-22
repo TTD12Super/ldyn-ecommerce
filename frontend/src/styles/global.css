@@ -49,6 +49,19 @@ button, input, select { font: inherit; }
 .account-status .account-email { max-width: 13rem; overflow: hidden; color: var(--muted); font-size: .7rem; text-overflow: ellipsis; text-transform: none; }
 .account-action { padding: .35rem 0; border: 0; background: transparent; cursor: pointer; }
 .account-action:disabled { cursor: wait; opacity: .55; }
+.account-menu-wrap { position: relative; flex: 0 0 auto; }
+.account-trigger { display: inline-flex; min-height: 44px; align-items: center; gap: .45rem; padding: .45rem .7rem; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--jade-deep); cursor: pointer; font-size: .76rem; letter-spacing: .06em; text-transform: uppercase; transition: background 180ms ease, border-color 180ms ease, color 180ms ease; }
+.account-trigger:hover, .account-trigger[aria-expanded='true'] { border-color: var(--line); background: var(--jade-soft); color: var(--jade-deep); }
+.account-trigger .header-icon { width: 1.1rem; height: 1.1rem; }
+.account-chevron { width: 14px; height: 14px; transition: transform 180ms ease; }
+.account-chevron.is-open { transform: rotate(180deg); }
+.account-menu { position: absolute; z-index: 20; top: calc(100% + .65rem); right: 0; width: min(250px, calc(100vw - 2rem)); padding: .55rem; border: 1px solid var(--line); border-radius: var(--radius-md); background: rgba(251, 250, 247, .98); box-shadow: var(--shadow-soft); animation: account-menu-in 160ms ease both; }
+.account-menu-email { display: block; overflow: hidden; padding: .7rem .75rem .55rem; border-bottom: 1px solid var(--line); color: var(--muted); font-size: .72rem; text-overflow: ellipsis; white-space: nowrap; }
+.account-menu-item { display: flex; width: 100%; min-height: 44px; align-items: center; padding: .7rem .75rem; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--jade-deep); cursor: pointer; font-size: .78rem; text-decoration: none; }
+.account-menu-item:hover, .account-menu-item:focus-visible { background: var(--jade-soft); color: var(--jade-deep); }
+.account-menu-muted { color: var(--muted); }
+.mobile-account-links { display: none; }
+@keyframes account-menu-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
 .header-cart { position: relative; flex: 0 0 auto; }
 .cart-icon-button { position: relative; display: inline-grid; min-width: 44px; min-height: 44px; place-items: center; color: var(--jade-deep); font-family: Georgia, serif; font-size: 1.35rem; text-decoration: none; }
 .cart-icon-button:hover { color: var(--gold); }
@@ -601,7 +614,11 @@ body { font-size: 1.03rem; }
   .header-controls nav { display: grid; gap: 0; width: 100%; }
   .nav-link { min-height: 48px; border-bottom: 1px solid var(--line); }
   .nav-link::after { bottom: 0; }
-  .header-controls.is-open .account-status { display: inline-flex; min-height: 42px; padding-top: 0.65rem; }
+  .account-menu-wrap { display: none; }
+  .header-controls.is-open .mobile-account-links { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .9rem; padding-top: .75rem; margin-top: .35rem; border-top: 1px solid var(--line); }
+  .mobile-account-links a, .mobile-account-links .account-action { display: inline-flex; min-height: 44px; align-items: center; color: var(--jade); font-size: .78rem; font-weight: 600; letter-spacing: .04em; text-decoration: none; }
+  .mobile-account-links a:hover, .mobile-account-links a:focus-visible, .mobile-account-links .account-action:hover:enabled { color: var(--gold); }
+  .mobile-account-email { flex-basis: 100%; overflow: hidden; color: var(--muted); font-size: .76rem; text-overflow: ellipsis; white-space: nowrap; }
   .site-header > .language-selector { margin-left: auto; }
   .language-selector select { min-width: 52px; padding-inline: 0.35rem; }
   .mobile-quick-links { display: flex; align-items: center; gap: 0; }
@@ -950,8 +967,53 @@ body { font-size: 1.03rem; }
 @keyframes home-scroll-arrow { 0%, 100% { opacity: .3; transform: translateY(0); } 50% { opacity: .9; transform: translateY(.35rem); } }
 @keyframes carousel-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
+/* Customer auth: editorial split on desktop, focused stack on small screens. */
+.auth-page { place-items: initial; }
+.auth-layout { display: grid; grid-template-columns: minmax(240px, .86fr) minmax(380px, 520px); align-items: stretch; gap: clamp(2rem, 7vw, 7rem); width: min(100%, 1100px); margin: 0 auto; }
+.auth-visual { position: relative; min-height: 520px; overflow: hidden; border-radius: var(--radius-md); background: var(--jade-deep); box-shadow: var(--shadow-soft); isolation: isolate; }
+.auth-visual::after { position: absolute; inset: 0; z-index: 0; background: linear-gradient(180deg, rgba(14, 48, 43, .06), rgba(14, 48, 43, .78)); content: ''; }
+.auth-visual img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: .86; animation: auth-image-in 700ms ease both; }
+.auth-visual-copy { position: absolute; right: clamp(1.5rem, 4vw, 3rem); bottom: clamp(1.5rem, 4vw, 3rem); left: clamp(1.5rem, 4vw, 3rem); z-index: 1; color: #f2f4ed; }
+.auth-mark { color: #d6b77b; font-size: .68rem; letter-spacing: .16em; }
+.auth-visual-copy p { max-width: 22ch; margin: .75rem 0 0; color: #f2f4ed; font-family: var(--display); font-size: clamp(1.5rem, 3vw, 2.5rem); line-height: 1.08; }
+.auth-panel { width: 100%; align-self: center; background: rgba(255, 255, 255, .84); animation: auth-enter 450ms ease both; }
+.auth-form label { font-size: .8rem; letter-spacing: .02em; }
+.auth-form input { min-height: 52px; padding: .8rem .9rem; transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease; }
+.auth-form input:hover { border-color: #a8bcae; }
+.auth-form input:focus { border-color: var(--jade); box-shadow: 0 0 0 4px rgba(23, 72, 61, .12); outline: none; }
+.password-field { min-width: 0; }
+.password-control { position: relative; display: block; }
+.password-control input { padding-right: 3.4rem; }
+.password-toggle { position: absolute; top: 50%; right: .25rem; display: grid; min-width: 40px; min-height: 40px; place-items: center; border: 0; background: transparent; color: var(--muted); cursor: pointer; transform: translateY(-50%); }
+.password-toggle:hover { color: var(--jade-deep); }
+.password-toggle:focus-visible { border-radius: var(--radius-sm); outline: 2px solid var(--gold); outline-offset: 1px; }
+.password-toggle svg { width: 19px; height: 19px; }
+.auth-form .button { min-height: 52px; transition: transform 180ms ease, box-shadow 180ms ease, background 180ms ease; }
+.auth-form .button:hover:enabled { box-shadow: 0 10px 24px rgba(23, 72, 61, .16); transform: translateY(-1px); }
+.auth-links a { position: relative; text-decoration: none; }
+.auth-links a::after { position: absolute; right: 0; bottom: -.2em; left: 0; height: 1px; background: currentColor; content: ''; transform: scaleX(0); transform-origin: right; transition: transform 180ms ease; }
+.auth-links a:hover::after, .auth-links a:focus-visible::after { transform: scaleX(1); transform-origin: left; }
+@keyframes auth-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes auth-image-in { from { opacity: 0; transform: scale(1.03); } to { opacity: .86; transform: scale(1); } }
+
+@media (max-width: 900px) {
+  .auth-layout { grid-template-columns: 1fr; max-width: 560px; gap: 1.5rem; }
+  .auth-visual { min-height: 250px; max-height: 300px; }
+  .auth-visual-copy p { font-size: 1.8rem; }
+}
+@media (max-width: 720px) {
+  .auth-page { min-height: calc(100svh - 106px); padding-block: 2.75rem; }
+  .auth-layout { gap: 1.25rem; }
+  .auth-visual { min-height: 170px; max-height: 200px; border-radius: var(--radius-sm); }
+  .auth-visual-copy { right: 1.25rem; bottom: 1.25rem; left: 1.25rem; }
+  .auth-visual-copy p { font-size: 1.45rem; }
+  .auth-panel { padding: 1.6rem 1.2rem; }
+  .auth-panel h1 { font-size: clamp(2.2rem, 11vw, 3.4rem); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .home-page > .reveal, .home-page > .reveal.is-visible, .reveal-stagger > *, .reveal.is-visible .reveal-stagger > * { opacity: 1; transform: none; transition: none; }
   .home-hero-carousel::before, .home-scroll-cue span, .home-hero-art .hero-product-image, .home-hero-copy > * { animation: none; }
   .home-hero-copy > *, .parallax-image, .reveal.is-visible .parallax-image { opacity: 1; transform: none; clip-path: none; transition: none; }
+  .account-menu, .auth-panel, .auth-visual img { animation: none; }
 }
