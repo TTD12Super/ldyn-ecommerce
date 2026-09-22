@@ -56,6 +56,8 @@ public class SecurityConfiguration {
         source.registerCorsConfiguration("/api/v1/admin/**", adminCors);
         source.registerCorsConfiguration("/api/v1/cart/**", adminCors);
         source.registerCorsConfiguration("/api/v1/wishlist/**", adminCors);
+        source.registerCorsConfiguration("/api/v1/addresses/**", adminCors);
+        source.registerCorsConfiguration("/api/v1/checkout/**", adminCors);
         source.registerCorsConfiguration("/**", cors);
         var corsFilter = new CorsFilter(source);
         corsFilter.setCorsProcessor((configuration, request, servletResponse) -> new DefaultCorsProcessor() {
@@ -85,7 +87,7 @@ public class SecurityConfiguration {
                                 "/api/v1/auth/email-verification/request", "/api/v1/auth/email-verification/confirm",
                                 "/api/v1/auth/password-reset/request", "/api/v1/auth/password-reset/confirm").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/me").authenticated()
-                        .requestMatchers("/api/v1/cart/**", "/api/v1/wishlist/**").authenticated()
+                        .requestMatchers("/api/v1/cart/**", "/api/v1/wishlist/**", "/api/v1/addresses/**", "/api/v1/checkout/**").authenticated()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().denyAll())
                 .exceptionHandling(exceptions -> exceptions

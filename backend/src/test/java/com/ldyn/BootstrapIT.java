@@ -42,9 +42,9 @@ class BootstrapIT extends com.ldyn.support.PostgresBootstrapSupport {
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
         assertThat(flyway.info().all())
                 .filteredOn(info -> info.getVersion() != null)
-                .extracting(info -> info.getVersion().getVersion()).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10");
+                .extracting(info -> info.getVersion().getVersion()).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11");
 
-        // Only the identity, RBAC, catalog and Task 008 attribute tables are present.
+        // The schema includes the completed checkout address foundation.
         try (Connection connection = dataSource.getConnection();
              var tables = connection.getMetaData().getTables(null, "public", "%", new String[]{"TABLE"})) {
             List<String> tableNames = new ArrayList<>();
@@ -56,7 +56,8 @@ class BootstrapIT extends com.ldyn.support.PostgresBootstrapSupport {
                     "products", "product_translations", "categories", "category_translations",
                     "collections", "collection_translations", "product_categories", "product_collections",
                     "gemological_profiles", "jewelry_attributes", "product_discovery_profiles", "product_discovery_attributes", "product_certificates", "stored_objects",
-                    "product_media", "product_media_translations", "certificate_attachments", "inventory_items", "inventory_reservations", "carts", "cart_items", "wishlists");
+                    "product_media", "product_media_translations", "certificate_attachments", "inventory_items", "inventory_reservations", "carts", "cart_items", "wishlists",
+                    "customer_addresses", "checkouts", "checkout_items", "checkout_address_snapshots");
         }
     }
 

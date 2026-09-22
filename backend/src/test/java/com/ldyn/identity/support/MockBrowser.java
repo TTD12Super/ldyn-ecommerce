@@ -23,6 +23,13 @@ public final class MockBrowser {
         return send(post(path).header("X-CSRF-TOKEN", csrf).contentType("application/json")
                 .content(mapper.writeValueAsString(body)));
     }
+    public MockHttpServletResponse postJson(String path, Object body, Map<String, String> headers) throws Exception {
+        refreshCsrf();
+        var request = post(path).header("X-CSRF-TOKEN", csrf).contentType("application/json")
+                .content(mapper.writeValueAsString(body));
+        headers.forEach(request::header);
+        return send(request);
+    }
     public MockHttpServletResponse postRaw(String path, String raw) throws Exception {
         refreshCsrf();
         return send(post(path).header("X-CSRF-TOKEN", csrf).contentType("application/json").content(raw));

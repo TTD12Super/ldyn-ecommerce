@@ -44,8 +44,11 @@ public class InventoryRepository {
                 .stream().findFirst();
     }
     public void insert(UUID id, UUID product, UUID user, int quantity, Instant now, Instant expiry) {
-        jdbc.update("INSERT INTO inventory_reservations(id,product_id,user_id,quantity,status,created_at,expires_at) VALUES(?,?,?,?,'ACTIVE',?,?)",
-                id, product, user, quantity, Timestamp.from(now), Timestamp.from(expiry));
+        insert(id, product, user, quantity, now, expiry, null);
+    }
+    public void insert(UUID id, UUID product, UUID user, int quantity, Instant now, Instant expiry, UUID checkoutId) {
+        jdbc.update("INSERT INTO inventory_reservations(id,product_id,user_id,quantity,status,created_at,expires_at,checkout_id) VALUES(?,?,?,?,'ACTIVE',?,?,?)",
+                id, product, user, quantity, Timestamp.from(now), Timestamp.from(expiry), checkoutId);
     }
     public void end(Reservation reservation, State state, Instant now) {
         jdbc.update("UPDATE inventory_reservations SET status=?,ended_at=? WHERE id=? AND status='ACTIVE'",

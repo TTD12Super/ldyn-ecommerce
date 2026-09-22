@@ -23,7 +23,7 @@ export function CartPage() {
           <label>{t('cartQuantity')}<input type="number" min="1" max="99" value={item.quantity} onChange={event => update.mutate({ id: item.productId, quantity: Number(event.currentTarget.value) })} /></label>
           <p className="shopping-line-total">{t('cartLineTotal')}: <strong>{formatVnd(item.lineTotal.amount, locale)}</strong></p><button className="text-button" type="button" onClick={() => remove.mutate(item.productId)}>{t('cartRemove')}</button>
         </div></li>)}</ul>
-      <aside className="shopping-summary"><p className="eyebrow">{t('cartSummaryLabel')}</p><p>{t('cartTotal')}</p><strong>{formatVnd(cart.data.total.amount, locale)}</strong><small>{t('cartNoReservation')}</small><button className="button button-secondary" type="button" onClick={() => clear.mutate()}>{t('cartClear')}</button></aside></div>
+      <aside className="shopping-summary"><p className="eyebrow">{t('cartSummaryLabel')}</p><p>{t('cartTotal')}</p><strong>{formatVnd(cart.data.total.amount, locale)}</strong><small>{t('cartNoReservation')}</small><Link className="button button-primary" to="/checkout">{t('checkoutTitle')}</Link><button className="button button-secondary" type="button" onClick={() => clear.mutate()}>{t('cartClear')}</button></aside></div>
     </>}
   </section>
 }
