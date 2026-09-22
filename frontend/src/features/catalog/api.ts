@@ -74,12 +74,12 @@ export interface ProductFacets {
   categories: ProductFacetOption[]
   availability: ProductFacetOption[]
   hasCertificate: ProductFacetOption[]
-  gemstones?: ProductFacetOption[]
-  grades?: ProductFacetOption[]
-  colors?: ProductFacetOption[]
-  stoneOrigins?: ProductFacetOption[]
-  stoneTreatments?: ProductFacetOption[]
-  productTypes?: ProductFacetOption[]
+  gemstones: ProductFacetOption[]
+  grades: ProductFacetOption[]
+  colors: ProductFacetOption[]
+  stoneOrigins: ProductFacetOption[]
+  stoneTreatments: ProductFacetOption[]
+  productTypes: ProductFacetOption[]
 }
 
 export class CatalogRequestError extends Error {
@@ -134,7 +134,7 @@ function isFacets(value: unknown): value is ProductFacets {
     'jadeClassifications', 'origins', 'laboratories', 'collections', 'categories', 'availability', 'hasCertificate']
   const discoveryKeys: (keyof ProductFacets)[] = ['gemstones', 'grades', 'colors', 'stoneOrigins', 'stoneTreatments', 'productTypes']
   return isRecord(value) && keys.every((key) => Array.isArray(value[key]) && value[key].every(isFacetOption))
-    && discoveryKeys.every((key) => !(key in value) || (Array.isArray(value[key]) && value[key].every(isFacetOption)))
+    && discoveryKeys.every((key) => Array.isArray(value[key]) && value[key].every(isFacetOption))
 }
 
 async function request(path: string, signal: AbortSignal): Promise<unknown> {
