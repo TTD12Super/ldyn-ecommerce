@@ -44,6 +44,11 @@ button, input, select { font: inherit; }
 .header-controls nav { display: flex; align-items: center; gap: clamp(0.8rem, 2vw, 1.8rem); }
 .account-status { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--muted); font-size: 0.68rem; letter-spacing: 0.05em; white-space: nowrap; }
 .account-status span { color: var(--gold); font-size: 1rem; }
+.account-status a, .account-action { color: var(--jade); font-size: .7rem; font-weight: 600; letter-spacing: .05em; text-decoration: none; text-transform: uppercase; }
+.account-status a:hover, .account-action:hover:enabled { color: var(--gold); }
+.account-status .account-email { max-width: 13rem; overflow: hidden; color: var(--muted); font-size: .7rem; text-overflow: ellipsis; text-transform: none; }
+.account-action { padding: .35rem 0; border: 0; background: transparent; cursor: pointer; }
+.account-action:disabled { cursor: wait; opacity: .55; }
 .header-cart { position: relative; flex: 0 0 auto; }
 .cart-icon-button { position: relative; display: inline-grid; min-width: 44px; min-height: 44px; place-items: center; color: var(--jade-deep); font-family: Georgia, serif; font-size: 1.35rem; text-decoration: none; }
 .cart-icon-button:hover { color: var(--gold); }
@@ -99,6 +104,24 @@ p { line-height: 1.78; }
 .text-link { text-decoration: none; }
 .text-link:hover, .text-button:hover { color: var(--gold); }
 .text-button { padding: 0; border: 0; background: transparent; cursor: pointer; text-decoration: underline; text-underline-offset: 0.35em; }
+
+.auth-page { display: grid; min-height: min(720px, calc(100svh - 120px)); place-items: center; padding: clamp(3rem, 8vw, 7rem) clamp(1.25rem, 6vw, 6.5rem); background: linear-gradient(135deg, var(--surface) 0%, var(--surface-warm) 100%); }
+.auth-panel { width: min(100%, 560px); padding: clamp(2rem, 6vw, 4rem); border: 1px solid var(--line); border-radius: var(--radius-md); background: rgba(255, 255, 255, .72); box-shadow: var(--shadow-soft); }
+.auth-panel h1 { max-width: 12ch; margin: .65rem 0 1rem; font-size: clamp(2.4rem, 6vw, 4.5rem); }
+.auth-intro { max-width: 42ch; margin: 0 0 2rem; color: var(--muted); }
+.auth-form { display: grid; gap: 1rem; }
+.auth-form label { display: grid; gap: .4rem; color: var(--muted); font-size: .8rem; }
+.auth-form input { width: 100%; min-height: 48px; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; color: var(--ink); }
+.auth-form input:focus { border-color: var(--jade); outline: 2px solid rgba(163, 132, 85, .35); outline-offset: 2px; }
+.auth-form .button { margin-top: .4rem; }
+.auth-hint { margin: -.25rem 0 .2rem; color: var(--muted); font-size: .82rem; line-height: 1.6; }
+.auth-error, .auth-success { margin: 0; padding: .85rem 1rem; border-radius: var(--radius-sm); font-size: .9rem; line-height: 1.55; }
+.auth-error { border: 1px solid #d9b8ad; background: #fff4f0; color: #7c3023; }
+.auth-success { display: grid; gap: 1rem; border: 1px solid #bfd5c5; background: #f2f8f3; color: var(--jade-deep); }
+.auth-success p { margin: 0; }
+.auth-links { display: flex; align-items: center; flex-wrap: wrap; gap: .7rem 1rem; margin-top: 1.5rem; color: var(--muted); font-size: .82rem; }
+.auth-links a { color: var(--jade); font-weight: 600; text-decoration: underline; text-underline-offset: .3em; }
+.auth-links a:hover { color: var(--gold); }
 
 .home-page { width: min(100%, 1440px); margin: 0 auto; padding: 0 clamp(1.25rem, 6vw, 6.5rem) 5rem; }
 .home-hero { min-height: min(720px, calc(100svh - 120px)); display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(320px, 1.08fr); align-items: center; gap: clamp(2rem, 8vw, 8rem); padding-block: clamp(4rem, 10vw, 8rem); }
@@ -558,6 +581,7 @@ body { font-size: 1.03rem; }
 @media (max-width: 900px) {
   .site-header { gap: 1rem; padding-inline: 1rem; }
   .header-controls nav { gap: 0.8rem; }
+  .account-status .account-email { max-width: 9rem; }
   .account-status { display: none; }
   .nav-link { font-size: 0.84rem; }
   .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.5rem 1.5rem; }
@@ -603,6 +627,10 @@ body { font-size: 1.03rem; }
   .gemology-spec-row dt { margin-bottom: .4rem; font-size: .66rem; }
   .product-gallery-thumbs button { flex-basis: 64px; width: 64px; height: 64px; }
   .shopping-summary { position: static; }
+  .account-status { gap: .55rem; }
+  .account-status .account-email { max-width: 8rem; }
+  .auth-page { min-height: calc(100svh - 106px); padding-inline: 1.25rem; }
+  .auth-panel { padding: 2rem 1.25rem; }
   .address-form-grid { grid-template-columns: 1fr; }
   .address-card { align-items: flex-start; flex-direction: column; }
   .address-card > div { justify-content: flex-start; }

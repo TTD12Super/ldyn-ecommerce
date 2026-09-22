@@ -402,9 +402,14 @@ describe('catalog routes with router, Query and i18n providers', () => {
 
   it('shows a detail loading state and retries a network failure', async () => {
     let rejectRequest: ((reason: Error) => void) | undefined
-    vi.stubGlobal('fetch', vi.fn()
-      .mockImplementationOnce(() => new Promise<Response>((_resolve, reject) => { rejectRequest = reject }))
-      .mockResolvedValueOnce(json({ ...product, seoTitle: null, seoDescription: null })))
+    let productAttempts = 0
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => {
+      if (url.includes('/api/v1/users/me')) return Promise.resolve(json({}, 401))
+      if (url.includes('/api/v1/products/test-piece') && productAttempts++ === 0) {
+        return new Promise<Response>((_resolve, reject) => { rejectRequest = reject })
+      }
+      return Promise.resolve(json({ ...product, seoTitle: null, seoDescription: null }))
+    }))
     const user = userEvent.setup()
     renderCatalog('/products/test-piece')
     expect(screen.getByRole('status')).toHaveTextContent('Đang tải sản phẩm…')

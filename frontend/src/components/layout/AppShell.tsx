@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, NavLink, Outlet } from 'react-router'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { LanguageSelector } from '../ui/LanguageSelector'
 import { formatVnd } from '../../features/catalog/formatPrice'
 import { loadCart, removeCartItem, ShoppingRequestError, type Cart } from '../../features/shopping/api'
+import { logout } from '../../features/auth/api'
+import { clearCustomerQueries, useCurrentUser } from '../../features/auth/session'
 
 export function AppShell() {
   const { t, i18n } = useTranslation()
@@ -14,6 +16,9 @@ export function AppShell() {
   const [cartOpen, setCartOpen] = useState(false)
   const cartRef = useRef<HTMLDivElement>(null)
   const client = useQueryClient()
+  const navigate = useNavigate()
+  const current = useCurrentUser()
+  const logoutMutation = useMutation({ mutationFn: logout, onSuccess: () => { clearCustomerQueries(client); setMenuOpen(false); setCartOpen(false); void navigate('/') } })
   const cart = useQuery({ queryKey: ['cart', locale], queryFn: ({ signal }) => loadCart(locale, signal), enabled: cartOpen, retry: false, staleTime: 30_000 })
   const remove = useMutation({ mutationFn: removeCartItem, onSuccess: () => client.invalidateQueries({ queryKey: ['cart', locale] }) })
   const cartCount = cart.data?.items.reduce((total, item) => total + item.quantity, 0) ?? 0
@@ -50,7 +55,10 @@ export function AppShell() {
             <NavLink className="nav-link nav-link-utility" to="/wishlist" onClick={() => setMenuOpen(false)}>{t('wishlistTitle')}</NavLink>
             <NavLink className="nav-link nav-link-utility" to="/compare" onClick={() => setMenuOpen(false)}>{t('compareTitle')}</NavLink>
           </nav>
-          <span className="account-status"><UserIcon />{t('accountLabel')}<span className="visually-hidden"> — {t('accountUnavailable')}</span></span>
+          <div className="account-status"><UserIcon />
+            {current.data ? <><span className="account-email">{current.data.email}</span><button className="account-action" type="button" onClick={() => logoutMutation.mutate()} disabled={logoutMutation.isPending}>{logoutMutation.isPending ? t('authSigningOut') : t('authLogout')}</button></>
+              : <><Link to="/login" onClick={() => setMenuOpen(false)}>{t('authLoginAction')}</Link><Link to="/register" onClick={() => setMenuOpen(false)}>{t('authRegisterAction')}</Link></>}
+          </div>
         </div>
         <LanguageSelector />
         <div className="header-cart" ref={cartRef}>
