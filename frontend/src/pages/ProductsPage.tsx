@@ -145,7 +145,7 @@ export function ProductsPage() {
       {/* <div className="breadcrumb"><span>{t('homeLink')}</span><span aria-hidden="true">/</span><span>{t('catalogTitle')}</span></div> */}
       <header className="catalog-heading catalog-heading-wide">
         <div><p className="eyebrow"><span aria-hidden="true">✦</span> LDYN / 02</p><h1 id="catalog-title">{t('catalogTitle')}</h1></div>
-        <p>{t('catalogIntroduction')}</p>
+        {/* <p>{t('catalogIntroduction')}</p> */}
       </header>
 
       <div className="discovery-bar discovery-toolbar">

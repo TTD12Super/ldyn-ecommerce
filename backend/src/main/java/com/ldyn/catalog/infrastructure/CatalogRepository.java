@@ -177,25 +177,39 @@ public class CatalogRepository {
     public Map<String, List<FacetRow>> publicFacets(String locale, ProductDiscovery discovery) {
         var result = new LinkedHashMap<>(publicFacets(locale));
         var scoped = discoveryQuery(discovery);
-        var sql = new StringBuilder("WITH scoped AS (SELECT DISTINCT p.id").append(scoped.sql()).append(") ")
-                .append("SELECT 'gemstones' AS facet, d.gemstone_type_code AS value, count(*) AS count FROM scoped s JOIN product_discovery_profiles d ON d.product_id=s.id WHERE d.gemstone_type_code IS NOT NULL GROUP BY d.gemstone_type_code ")
-                .append("UNION ALL SELECT 'productTypes', d.product_type_code, count(*) FROM scoped s JOIN product_discovery_profiles d ON d.product_id=s.id WHERE d.product_type_code IS NOT NULL GROUP BY d.product_type_code");
-        if (!discovery.gemstoneTypes().isEmpty()) {
-            sql.append(" UNION ALL SELECT CASE a.attribute_key WHEN 'GRADE' THEN 'grades' WHEN 'COLOR' THEN 'colors' WHEN 'ORIGIN' THEN 'stoneOrigins' ELSE 'stoneTreatments' END, a.value_code, count(*) FROM scoped s JOIN product_discovery_attributes a ON a.product_id=s.id WHERE a.attribute_key IN ('GRADE','COLOR','ORIGIN','TREATMENT') GROUP BY a.attribute_key,a.value_code");
-        }
-        var options = named.query(sql.toString(), scoped.parameters(), (rs, row) -> {
-            String facet = rs.getString("facet"); String value = rs.getString("value");
-            String label = switch (facet) {
-                case "gemstones" -> GemstoneType.parse(value).label(locale);
-                case "productTypes" -> ProductType.parse(value).label(locale);
-                case "grades" -> GemstoneFacetRegistry.label(GemstoneFacetKey.GRADE, value, locale);
-                case "colors" -> GemstoneFacetRegistry.label(GemstoneFacetKey.COLOR, value, locale);
-                case "stoneOrigins" -> GemstoneFacetRegistry.label(GemstoneFacetKey.ORIGIN, value, locale);
-                default -> GemstoneFacetRegistry.label(GemstoneFacetKey.TREATMENT, value, locale);
-            };
-            return new FacetRow(facet, value, label, rs.getLong("count"));
+        var sql = new StringBuilder("WITH scoped AS (SELECT DISTINCT p.id").append(scoped.sql()).append("), facet_counts AS (")
+                .append("SELECT 'gemstones' AS facet, d.gemstone_type_code AS value, count(*) AS count FROM products p JOIN product_translations t ON t.product_id=p.id AND t.locale=:locale JOIN product_discovery_profiles d ON d.product_id=p.id WHERE p.status='PUBLISHED' AND d.gemstone_type_code IS NOT NULL GROUP BY d.gemstone_type_code ")
+                .append("UNION ALL SELECT 'productTypes', d.product_type_code, count(*) FROM scoped s JOIN product_discovery_profiles d ON d.product_id=s.id WHERE d.product_type_code IS NOT NULL GROUP BY d.product_type_code ")
+                .append("UNION ALL SELECT CASE a.attribute_key WHEN 'GRADE' THEN 'grades' WHEN 'COLOR' THEN 'colors' WHEN 'ORIGIN' THEN 'stoneOrigins' ELSE 'stoneTreatments' END, a.value_code, count(*) FROM scoped s JOIN product_discovery_attributes a ON a.product_id=s.id WHERE a.attribute_key IN ('GRADE','COLOR','ORIGIN','TREATMENT') GROUP BY a.attribute_key,a.value_code")
+                .append(") SELECT facet,value,count FROM facet_counts");
+        Map<String, Map<String, Long>> counts = new LinkedHashMap<>();
+        named.query(sql.toString(), scoped.parameters(), (rs, row) -> {
+            counts.computeIfAbsent(rs.getString("facet"), ignored -> new LinkedHashMap<>())
+                    .put(rs.getString("value"), rs.getLong("count"));
+            return null;
         });
-        options.stream().collect(Collectors.groupingBy(FacetRow::facet, LinkedHashMap::new, Collectors.toList())).forEach(result::put);
+
+        result.put("gemstones", java.util.Arrays.stream(GemstoneType.values())
+                .map(type -> new FacetRow("gemstones", type.name(), type.label(locale), counts.getOrDefault("gemstones", Map.of()).getOrDefault(type.name(), 0L)))
+                .toList());
+        result.put("productTypes", java.util.Arrays.stream(ProductType.values())
+                .map(type -> new FacetRow("productTypes", type.name(), type.label(locale), counts.getOrDefault("productTypes", Map.of()).getOrDefault(type.name(), 0L)))
+                .toList());
+
+        var selectedTypes = discovery.gemstoneTypes().stream().map(GemstoneType::parse).toList();
+        for (var key : GemstoneFacetKey.values()) {
+            String facet = switch (key) {
+                case GRADE -> "grades";
+                case COLOR -> "colors";
+                case ORIGIN -> "stoneOrigins";
+                case TREATMENT -> "stoneTreatments";
+            };
+            var options = selectedTypes.stream().flatMap(type -> GemstoneFacetRegistry.options(type, key).stream())
+                    .collect(Collectors.collectingAndThen(Collectors.toMap(GemstoneFacetRegistry.Option::code, option -> option,
+                            (first, ignored) -> first, LinkedHashMap::new), map -> map.values().stream().toList()));
+            result.put(facet, options.stream().map(option -> new FacetRow(facet, option.code(), option.label(locale),
+                    counts.getOrDefault(facet, Map.of()).getOrDefault(option.code(), 0L))).toList());
+        }
         return result;
     }
     /** Three bounded batch queries for any admin page; no query per product. */

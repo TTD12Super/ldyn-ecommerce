@@ -4,7 +4,7 @@ import com.ldyn.catalog.infrastructure.CatalogRepository.FacetRow;
 import java.util.List;
 import java.util.Map;
 
-/** Facet values are derived from the currently published catalog. */
+/** Legacy facets are catalog-derived; controlled discovery facets include the registry with scoped counts. */
 public record ProductFacetsResponse(
         List<FacetOption> jewelryTypes,
         List<FacetOption> species,
