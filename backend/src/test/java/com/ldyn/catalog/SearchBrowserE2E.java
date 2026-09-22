@@ -38,11 +38,13 @@ class SearchBrowserE2E extends CatalogPostgresSupport {
         jdbc.update("INSERT INTO product_collections(product_id,collection_id) VALUES(?,?)", target, collection);
         jdbc.update("INSERT INTO gemological_profiles(product_id,species,primary_color,transparency,treatment,jade_treatment_classification,origin) VALUES(?,'jadeite','green','TRANSLUCENT','none','A','myanmar')", target);
         jdbc.update("INSERT INTO jewelry_attributes(product_id,jewelry_type,inner_diameter_mm) VALUES(?,'BANGLE',56)", target);
+        discovery(target, "JADEITE", "BANGLE", "NEP_BANG", "YANG_GREEN", "MYANMAR", "A");
         jdbc.update("INSERT INTO product_certificates(id,product_id,laboratory,report_number,publicly_visible,created_at,updated_at) VALUES(?,?,'GIA','GIA-SEARCH',true,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", UUID.randomUUID(), target);
         image(target, actor);
         UUID lavender = product("SEARCH-002", "lavender-jade-bangle", "Vòng ngọc tím", "Lavender jade bangle", 30_000_000, "PUBLISHED", 1);
         jdbc.update("INSERT INTO gemological_profiles(product_id,species,primary_color,transparency,jade_treatment_classification) VALUES(?,'jadeite','lavender','OPAQUE','B')", lavender);
         jdbc.update("INSERT INTO jewelry_attributes(product_id,jewelry_type,inner_diameter_mm) VALUES(?,'BANGLE',58)", lavender);
+        discovery(lavender, "JADEITE", "BANGLE", "BANG", "LAVENDER", "MYANMAR", "B");
         for (int index = 3; index <= 24; index++) product("SEARCH-" + index, "search-piece-" + index,
                 "Trang sức ngọc " + index, "Jade jewelry " + index, 1_000_000 + index * 100_000, "PUBLISHED", index);
         product("SEARCH-DRAFT", "emerald-draft", "Vòng lục bảo nháp", "Emerald hidden draft", 20_000_000, "DRAFT", 30);
@@ -77,5 +79,11 @@ class SearchBrowserE2E extends CatalogPostgresSupport {
                 object, product, key, content.length, content.length, checksum, actor, Timestamp.from(now), Timestamp.from(now.plusSeconds(300)), Timestamp.from(now));
         jdbc.update("INSERT INTO product_media(id,product_id,kind,display_object_id,sort_order,is_primary,created_at) VALUES(?,?,'IMAGE',?,0,true,?)", media, product, object, Timestamp.from(now));
         jdbc.update("INSERT INTO product_media_translations(media_id,locale,alt_text) VALUES(?, 'vi', 'Vòng ngọc lục bảo'), (?, 'en', 'Emerald jade bangle')", media, media);
+    }
+
+    private void discovery(UUID product, String gemstone, String productType, String grade, String color, String origin, String treatment) {
+        jdbc.update("INSERT INTO product_discovery_profiles(product_id,gemstone_type_code,product_type_code) VALUES(?,?,?)", product, gemstone, productType);
+        jdbc.update("INSERT INTO product_discovery_attributes(product_id,attribute_key,value_code) VALUES(?,?,?),(?,?,?),(?,?,?),(?,?,?)",
+                product, "GRADE", grade, product, "COLOR", color, product, "ORIGIN", origin, product, "TREATMENT", treatment);
     }
 }

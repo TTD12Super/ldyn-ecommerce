@@ -109,6 +109,10 @@ class ProductDiscoveryIT extends CatalogPostgresSupport {
         JsonNode draft = create(admin, "NEW-DRAFT", "new-draft", "Nháp", "Draft", "30000000", null, null);
         discovery(draft, "JADEITE", "BANGLE", Map.of("GRADE", List.of("BANG")));
 
+        JsonNode archived = create(admin, "NEW-ARCHIVED", "new-archived", "Lưu trữ", "Archived", "30000000", null, null);
+        discovery(archived, "JADEITE", "BANGLE", Map.of("GRADE", List.of("BANG")));
+        jdbc.update("UPDATE products SET status='ARCHIVED' WHERE id=?", UUID.fromString(archived.get("id").asText()));
+
         assertSlugs(guest, "?gemstoneType=JADEITE&stoneGrade=NEP_BANG&stoneColor=YANG_GREEN&stoneTreatment=A&productType=BANGLE", "new-jade");
         assertSlugs(guest, "?gemstoneType=JADEITE&stoneGrade=NEP_BANG&stoneGrade=BANG", "new-jade");
         assertSlugs(guest, "?gemstoneType=RUBY&stoneColor=PINKISH_RED&stoneTreatment=HEATED&productType=RING", "new-ruby");
@@ -116,8 +120,22 @@ class ProductDiscoveryIT extends CatalogPostgresSupport {
 
         JsonNode facets = json(guest, "/api/v1/products/facets?locale=vi&gemstoneType=JADEITE");
         assertThat(facets.get("gemstones").toString()).contains("JADEITE");
-        assertThat(facets.get("grades").toString()).contains("NEP_BANG", "Nếp băng").doesNotContain("\"value\":\"BANG\"");
-        assertThat(facets.get("productTypes").toString()).contains("BANGLE");
+        assertThat(facets.get("grades").toString()).contains("NEP_BANG", "Nếp băng", "\"value\":\"BANG\"", "\"count\":0");
+        assertThat(facets.get("gemstones").size()).isEqualTo(com.ldyn.catalog.domain.GemstoneType.values().length);
+        assertThat(facets.get("productTypes").size()).isEqualTo(com.ldyn.catalog.domain.ProductType.values().length);
+        assertThat(facetCount(facets, "gemstones", "JADEITE")).isEqualTo(1);
+        assertThat(facetCount(facets, "gemstones", "RUBY")).isEqualTo(1);
+        assertThat(facetCount(facets, "gemstones", "EMERALD")).isZero();
+        assertThat(facetCount(facets, "grades", "NEP_BANG")).isEqualTo(1);
+        assertThat(facetCount(facets, "grades", "BANG")).isZero();
+        assertThat(facetCount(facets, "colors", "LAVENDER")).isZero();
+        assertThat(facetCount(facets, "stoneOrigins", "GUATEMALA")).isZero();
+        assertThat(facetCount(facets, "stoneTreatments", "B")).isZero();
+        assertThat(facetCount(facets, "productTypes", "RING")).isZero();
+        assertThat(facets.get("productTypes").toString()).contains("BANGLE", "\"value\":\"RING\"", "\"count\":0");
+        JsonNode englishFacets = json(guest, "/api/v1/products/facets?locale=en&gemstoneType=JADEITE");
+        assertThat(englishFacets.get("grades").toString()).contains("Icy Glutinous");
+        assertThat(englishFacets.get("stoneTreatments").toString()).contains("Type A");
     }
 
     @Test void adminProductWritePathPersistsControlledDiscoveryWithoutReplacingLegacyFields() throws Exception {
@@ -131,6 +149,11 @@ class ProductDiscoveryIT extends CatalogPostgresSupport {
         assertThat(jdbc.queryForObject("SELECT gemstone_type_code FROM product_discovery_profiles WHERE product_id=?", String.class, id)).isEqualTo("JADEITE");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM product_discovery_attributes WHERE product_id=?", Integer.class, id)).isEqualTo(4);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM gemological_profiles WHERE product_id=?", Integer.class, id)).isZero();
+    }
+
+    private long facetCount(JsonNode facets, String facet, String value) {
+        return java.util.stream.StreamSupport.stream(facets.get(facet).spliterator(), false)
+                .filter(option -> option.get("value").asText().equals(value)).findFirst().orElseThrow().get("count").asLong();
     }
 
     private void discovery(JsonNode product, String type, String productType, Map<String, List<String>> attributes) {
