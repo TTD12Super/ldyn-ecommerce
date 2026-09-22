@@ -38,8 +38,8 @@ export function AppShell() {
       </a>
       <div className="announcement-bar"><span aria-hidden="true">✦</span>{t('homeNote')}<span aria-hidden="true">✦</span></div>
       <header className="site-header">
-        <Link className="wordmark" to="/" aria-label="LDYN — Gemstones & Jade" onClick={() => setMenuOpen(false)}>
-          <img className="wordmark-logo" src="/images/ldyn-logo.jpg" alt="LDYN — Gemstones & Jade" decoding="async" />
+        <Link className="wordmark" to="/" aria-label="LDYN" onClick={() => setMenuOpen(false)}>
+          <img className="wordmark-logo" src="/images/ldyn-logo.jpg" alt="LDYN" decoding="async" />
         </Link>
         <button className="menu-toggle" type="button" aria-expanded={menuOpen} aria-controls="primary-navigation"
           onClick={() => setMenuOpen((open) => !open)}><span className="visually-hidden">{t('menuToggle')}</span>{menuOpen ? <CloseIcon /> : <MenuIcon />}</button>

@@ -3,7 +3,7 @@ import { type Gemology, type Jewelry, type JewelryType } from './gemology'
 
 const stoneFields: (keyof Gemology)[] = [
   'species', 'variety', 'primaryColor', 'colorDistribution', 'transparency', 'treatment',
-  'origin', 'shape', 'cut', 'stoneWeightCt', 'lengthMm', 'widthMm', 'depthMm',
+  'jadeTreatmentClassification', 'origin', 'shape', 'cut', 'stoneWeightCt', 'lengthMm', 'widthMm', 'depthMm',
 ]
 const typeFields: Record<JewelryType, (keyof Jewelry)[]> = {
   BANGLE: ['innerDiameterMm', 'outerDiameterMm', 'widthMm', 'thicknessMm'],
@@ -38,6 +38,7 @@ export function GemologyDetails({ gemology, jewelry }: { gemology: Gemology | nu
       return number.format(value) + unit
     }
     if (key === 'jewelryType' || key === 'transparency') return translate(`gem_${value}`)
+    if (key === 'jadeTreatmentClassification') return value
     return labels[locale]?.[value.toLowerCase()] ?? humanize(value)
   }
 

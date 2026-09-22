@@ -532,6 +532,29 @@ body { font-size: 1.03rem; }
 .compare-table tbody tr:nth-child(even) { background: rgba(223,233,225,.42); }
 .menu-icon { width: 1.2rem; height: 1.2rem; }
 
+.checkout-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, .38fr); gap: clamp(2rem, 7vw, 6rem); align-items: start; }
+.checkout-main { min-width: 0; }
+.checkout-section { padding: clamp(1.25rem, 3vw, 2rem); border: 1px solid #cfdad2; border-radius: var(--radius-md); background: #fff; box-shadow: 0 10px 30px rgba(23, 42, 37, .04); }
+.checkout-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.checkout-section-heading h2, .checkout-section > h2 { margin: 0; font-size: clamp(1.5rem, 2.5vw, 2rem); }
+.address-list { display: grid; gap: .75rem; margin-top: 1.25rem; }
+.address-card { display: flex; justify-content: space-between; gap: 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.address-card.is-selected { border-color: var(--jade); background: var(--jade-soft); }
+.address-card label { display: flex; min-width: 0; align-items: flex-start; gap: .7rem; cursor: pointer; }
+.address-card label > span { display: grid; gap: .3rem; }
+.address-card strong { color: var(--jade-deep); }
+.address-card small { color: var(--muted); line-height: 1.55; }
+.address-card em { color: var(--gold); font-size: .72rem; font-style: normal; letter-spacing: .06em; text-transform: uppercase; }
+.address-card > div { display: flex; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; gap: .75rem; }
+.address-form { display: grid; gap: 1rem; margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+.address-form h3 { margin: 0; font-size: 1.4rem; }
+.address-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.address-form label:not(.checkbox-field) { display: grid; gap: .35rem; color: var(--muted); font-size: .82rem; }
+.address-form input:not([type='checkbox']) { width: 100%; min-height: 44px; padding: .6rem .7rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; color: var(--ink); }
+.checkbox-field { display: inline-flex; align-items: center; gap: .55rem; color: var(--muted); font-size: .82rem; }
+.checkout-section .button { justify-self: start; }
+.checkout-summary { min-width: 0; }
+
 @media (max-width: 900px) {
   .site-header { gap: 1rem; padding-inline: 1rem; }
   .header-controls nav { gap: 0.8rem; }
@@ -541,7 +564,7 @@ body { font-size: 1.03rem; }
   .footer-intro { grid-column: 1 / -1; max-width: 34rem; }
   .home-hero { gap: 3rem; }
   .product-detail-layout { gap: 3rem; }
-  .shopping-layout { grid-template-columns: minmax(0, 1fr) minmax(220px, 0.4fr); gap: 2rem; }
+  .shopping-layout, .checkout-layout { grid-template-columns: minmax(0, 1fr) minmax(220px, 0.4fr); gap: 2rem; }
 }
 @media (max-width: 720px) {
   .site-header { min-height: 76px; gap: 0.35rem; overflow-x: clip; padding-inline: 0.75rem; }
@@ -567,7 +590,7 @@ body { font-size: 1.03rem; }
   .filter-panel { padding: .9rem; }
   .filter-panel-content { gap: .6rem; }
   .filter-accordion { flex-basis: 220px; }
-  .product-detail-layout, .product-information, .shopping-layout { grid-template-columns: 1fr; }
+  .product-detail-layout, .product-information, .shopping-layout, .checkout-layout { grid-template-columns: 1fr; }
   .detail-actions { grid-template-columns: 1fr; }
   .detail-actions .action-primary, .detail-actions .action-helper { grid-column: auto; }
   .product-detail-layout { margin-bottom: 3rem; }
@@ -580,6 +603,9 @@ body { font-size: 1.03rem; }
   .gemology-spec-row dt { margin-bottom: .4rem; font-size: .66rem; }
   .product-gallery-thumbs button { flex-basis: 64px; width: 64px; height: 64px; }
   .shopping-summary { position: static; }
+  .address-form-grid { grid-template-columns: 1fr; }
+  .address-card { align-items: flex-start; flex-direction: column; }
+  .address-card > div { justify-content: flex-start; }
   .home-hero-carousel, .editorial-banner, .home-featured-section, .home-education-section, .home-gallery-section, .home-values-section, .home-faq-section, .home-final-cta { margin-inline: -1.25rem; padding-inline: 1.25rem; }
   .home-hero-slide, .editorial-banner, .home-story-section, .education-layout, .home-certificate-section, .home-collection-story, .home-final-cta { grid-template-columns: 1fr; }
   .home-hero-slide { min-height: 0; gap: 2.5rem; padding-block: 2rem 1.5rem; }

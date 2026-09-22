@@ -8,6 +8,7 @@ import { ProductDetailPage } from '../../pages/ProductDetailPage'
 import { CartPage } from '../../pages/CartPage'
 import { WishlistPage } from '../../pages/WishlistPage'
 import { ComparePage } from '../../pages/ComparePage'
+import { CheckoutPage } from '../../pages/CheckoutPage'
 
 export function AppRoutes() {
   return (
@@ -20,6 +21,7 @@ export function AppRoutes() {
         <Route path="cart" element={<CartPage />} />
         <Route path="wishlist" element={<WishlistPage />} />
         <Route path="compare" element={<ComparePage />} />
+        <Route path="checkout" element={<CheckoutPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

@@ -6,6 +6,7 @@ import com.ldyn.inventory.domain.Reservation.State;
 import com.ldyn.inventory.infrastructure.InventoryProperties;
 import com.ldyn.inventory.infrastructure.InventoryRepository;
 import java.util.UUID;
+import java.time.Instant;
 import org.springframework.stereotype.Service;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,6 +55,30 @@ public class InventoryService {
         }
         try { repository.insert(requestId, product, user, quantity, now, now.plus(properties.reservationTtl())); }
         catch (DuplicateKeyException conflict) { throw new InventoryFailure("RESERVATION_KEY_CONFLICT"); }
+        return repository.reservation(requestId).orElseThrow();
+    }
+
+    /** Reserves one checkout line using the caller's common expiry instant. The product lock order is owned by checkout. */
+    @Transactional
+    public Reservation reserveForCheckout(UUID requestId, UUID checkoutId, UUID product, UUID user, int quantity, Instant expiry) {
+        if (requestId == null || checkoutId == null || product == null || user == null || quantity <= 0 || expiry == null) {
+            throw new InventoryFailure("INVALID_RESERVATION");
+        }
+        boolean published = repository.lockProduct(product);
+        var item = repository.lockItem(product).orElseThrow(() -> new InventoryFailure("INVENTORY_UNAVAILABLE"));
+        var now = repository.now();
+        repository.expire(product, now);
+        var existing = repository.reservation(requestId);
+        if (existing.isPresent()) return existing.get();
+        if (!published || !item.enabled() || !expiry.isAfter(now)
+                || quantity > (long) item.quantity() - item.soldQuantity() - repository.held(product, now)) {
+            throw new InventoryFailure("INVENTORY_UNAVAILABLE");
+        }
+        try {
+            repository.insert(requestId, product, user, quantity, now, expiry, checkoutId);
+        } catch (DuplicateKeyException conflict) {
+            throw new InventoryFailure("RESERVATION_KEY_CONFLICT");
+        }
         return repository.reservation(requestId).orElseThrow();
     }
 
