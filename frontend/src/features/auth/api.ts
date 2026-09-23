@@ -71,6 +71,14 @@ export async function register(email: string, password: string): Promise<Custome
   return customer(await mutate('/api/v1/auth/register', { email, password }))
 }
 
+export async function requestEmailVerification(email: string): Promise<void> {
+  await mutate('/api/v1/auth/email-verification/request', { email })
+}
+
+export async function confirmEmailVerification(token: string): Promise<void> {
+  await mutate('/api/v1/auth/email-verification/confirm', { token })
+}
+
 export async function logout(): Promise<void> { await mutate('/api/v1/auth/logout', {}) as void }
 
 export async function requestPasswordReset(email: string): Promise<void> {

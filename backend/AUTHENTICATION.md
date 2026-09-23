@@ -9,12 +9,10 @@ owns customer identity, password policy, challenge purposes and provider keys;
 Spring Security wiring. `common` stays independent of identity. No admin roles,
 permissions, catalog, cart, orders or later-task behavior is implemented.
 
-Customer email/password flows are implemented. Live mail delivery and live Google
-sign-in are **not configured**. There is no fake production delivery or successful
-OAuth callback. Existing frontend screens remain bootstrap screens; authentication
-is exposed as APIs for the customer UI to consume. Full system tests exercise real
-HTTP, cookies, CSRF and PostgreSQL. The explicit Chromium gate exercises the same
-flow using browser fetch/cookies; no customer form UI is claimed.
+Customer email/password flows are implemented. Local development uses an explicit
+file mailbox; production delivery requires the explicit SMTP adapter and provider
+configuration. No fake production delivery or successful OAuth callback exists.
+Full system tests exercise real HTTP, cookies, CSRF and PostgreSQL.
 
 ## HTTP contract
 
@@ -84,10 +82,15 @@ Reset changes the password and revokes every existing session in one transaction
 Login locks the same user row, preventing a concurrent reset from leaving a live
 session authenticated with the old password. Reset does not bypass email verification.
 
-`AuthEmailDelivery` is the integration port. Without a real bean its availability
-check fails before account lookup, including for unknown email. Registration
+`AuthEmailDelivery` is the integration port. The default `disabled` adapter fails
+closed before account lookup, including for unknown email. The local profile uses
+the filesystem adapter and writes one-time messages to `${java.io.tmpdir}/ldyn-mailbox`;
+it is not an external email service. Production must set
+`LDYN_AUTH_MAIL_ADAPTER=smtp`, `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`,
+`SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `LDYN_AUTH_MAIL_FROM` and
+`LDYN_AUTH_PUBLIC_BASE_URL`. SMTP never falls back to local files. Registration
 rolls back on delivery failure. TestMailbox exists only under `src/test` and is
-not packaged or exposed through HTTP. No real provider credentials were available.
+not packaged or exposed through HTTP.
 
 A real adapter must use a fixed trusted UI URL, never a client-provided redirect;
 use a fragment or manually entered challenge and POST the token for confirmation.

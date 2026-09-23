@@ -1,0 +1,5 @@
+ldyn:
+  auth:
+    mail:
+      adapter: ${LDYN_AUTH_MAIL_ADAPTER:file}
+      directory: ${LDYN_AUTH_MAIL_DIRECTORY:${java.io.tmpdir}/ldyn-mailbox}

@@ -43,4 +43,33 @@ describe('customer authentication routes', () => {
     await user.click(screen.getByRole('button', { name: 'Gửi hướng dẫn' }))
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Nếu email này thuộc một tài khoản'))
   })
+
+  it('sends a newly registered customer to verification instead of login', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input: RequestInfo | URL) => {
+      if (requestUrl(input).includes('/api/v1/auth/csrf')) return jsonResponse({ headerName: 'X-CSRF-TOKEN', token: 'csrf-token-123456789' })
+      if (requestUrl(input).includes('/api/v1/auth/register')) return jsonResponse({ id: 'customer-id', email: 'new@example.com', emailVerified: false, createdAt: '2026-09-22T00:00:00Z' }, 201)
+      return jsonResponse({}, 401)
+    })
+    renderRoute('/register')
+    await user.type(screen.getByLabelText('Email'), 'new@example.com')
+    await user.type(screen.getByLabelText('Mật khẩu'), 'Password!123')
+    await user.click(screen.getByRole('button', { name: 'Tạo tài khoản' }))
+    expect(await screen.findByRole('heading', { name: 'Kiểm tra email của bạn' })).toBeVisible()
+  })
+
+  it('confirms a verification link without exposing the token in the UI', async () => {
+    const user = userEvent.setup()
+    const token = 'a'.repeat(43)
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input: RequestInfo | URL) => {
+      if (requestUrl(input).includes('/api/v1/auth/csrf')) return jsonResponse({ headerName: 'X-CSRF-TOKEN', token: 'csrf-token-123456789' })
+      if (requestUrl(input).includes('/api/v1/auth/email-verification/confirm')) return Promise.resolve(new Response(null, { status: 204 }))
+      return jsonResponse({}, 401)
+    })
+    renderRoute(`/verify-email?token=${token}&email=customer@example.com`)
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Xác minh thành công'))
+    expect(screen.queryByText(token)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Quay lại đăng nhập' })).toHaveAttribute('href', '/login?email=customer%40example.com')
+    await user.click(screen.getByRole('link', { name: 'Quay lại đăng nhập' }))
+  })
 })
