@@ -16,7 +16,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 
 @Configuration(proxyBeanMethods = false)
-@Profile("local")
+@Profile({"local", "test"})
 @ConditionalOnProperty(name = "ldyn.auth.mail.adapter", havingValue = "file")
 class FileAuthEmailDeliveryConfiguration {
     @Bean AuthEmailDelivery fileAuthEmailDelivery(AuthMailProperties properties) {
@@ -35,8 +35,10 @@ final class FileAuthEmailDelivery implements AuthEmailDelivery {
 
     @Override public void send(String recipient, ChallengePurpose purpose, String token, Instant expiresAt) {
         requireAvailable();
-        String link = properties.publicBaseUrl() + "/verify-email?token=" + token;
-        String message = "To: " + recipient + "\nPurpose: " + purpose + "\nExpires: " + expiresAt + "\n\nOpen this link to continue:\n" + link + "\n";
+        String link = AuthEmailTemplate.link(properties, purpose, token);
+        String message = "To: " + recipient + "\nSubject: " + AuthEmailTemplate.subject(purpose)
+                + "\nPurpose: " + purpose + "\nExpires: " + expiresAt + "\n\n"
+                + AuthEmailTemplate.plainText(purpose, link, expiresAt);
         Path target = Path.of(properties.directory(), UUID.randomUUID() + ".txt");
         try { Files.writeString(target, message, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW); }
         catch (IOException error) { throw unavailable(); }

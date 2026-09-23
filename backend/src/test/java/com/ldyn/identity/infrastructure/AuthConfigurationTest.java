@@ -26,17 +26,44 @@ class AuthConfigurationTest {
         assertThat(logout.getHeader("Set-Cookie")).contains("Max-Age=0", "Secure", "HttpOnly");
     }
     @Test void insecureCookiesRequireExplicitLocalProfileAndAreForbiddenInProduction() {
-        assertThatThrownBy(() -> new AuthConfiguration(properties(true), new MockEnvironment())).isInstanceOf(IllegalStateException.class);
-        assertThatCode(() -> new AuthConfiguration(properties(true), new MockEnvironment().withProperty("spring.profiles.active", "local")))
+        var disabled = new AuthMailProperties("disabled", "no-reply@local.ldyn", "LDYN", "http://127.0.0.1:5173", "target/mail");
+        assertThatThrownBy(() -> new AuthConfiguration(properties(true), disabled, new MockEnvironment())).isInstanceOf(IllegalStateException.class);
+        assertThatCode(() -> new AuthConfiguration(properties(true), disabled, new MockEnvironment().withProperty("spring.profiles.active", "local")))
                 .doesNotThrowAnyException();
         var production = new MockEnvironment(); production.setActiveProfiles("local", "production");
-        assertThatThrownBy(() -> new AuthConfiguration(properties(true), production)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new AuthConfiguration(properties(true), disabled, production)).isInstanceOf(IllegalStateException.class);
     }
     @Test void unconfiguredMailNeverPretendsToDeliver() {
-        var config = new AuthConfiguration(properties(false), new MockEnvironment());
+        var config = new AuthConfiguration(properties(false), new AuthMailProperties("disabled", "no-reply@local.ldyn", "LDYN", "http://127.0.0.1:5173", "target/mail"), new MockEnvironment());
         var mail = config.unavailableEmailDelivery();
         assertThatThrownBy(mail::requireAvailable).isInstanceOf(AuthFailure.class);
         assertThatThrownBy(() -> mail.send("user@example.com", ChallengePurpose.VERIFY_EMAIL, "test", Instant.now()))
                 .isInstanceOf(AuthFailure.class);
+    }
+
+    @Test void smtpConfigurationFailsFastWhenRequiredValuesAreMissing() {
+        var mail = new AuthMailProperties("smtp", "no-reply@example.com", "LDYN", "https://shop.example.com", "target/mail");
+        assertThatThrownBy(() -> AuthConfiguration.validateMailConfiguration(mail, new MockEnvironment()
+                .withProperty("spring.mail.host", "smtp.example.com")
+                .withProperty("spring.mail.port", "587")
+                .withProperty("spring.mail.username", "mailer@example.com")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("MAIL_PASSWORD");
+    }
+
+    @Test void smtpConfigurationAcceptsCompleteExternalConfiguration() {
+        var mail = new AuthMailProperties("smtp", "no-reply@example.com", "LDYN", "https://shop.example.com", "target/mail");
+        assertThatCode(() -> AuthConfiguration.validateMailConfiguration(mail, new MockEnvironment()
+                .withProperty("spring.mail.host", "smtp.example.com")
+                .withProperty("spring.mail.port", "587")
+                .withProperty("spring.mail.username", "mailer@example.com")
+                .withProperty("spring.mail.password", "app-password"))).doesNotThrowAnyException();
+    }
+
+    @Test void fileAdapterIsRejectedOutsideLocalAndTestProfiles() {
+        var mail = new AuthMailProperties("file", "no-reply@example.com", "LDYN", "https://shop.example.com", "target/mail");
+        assertThatThrownBy(() -> AuthConfiguration.validateMailConfiguration(mail, new MockEnvironment()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("local or test");
     }
 }

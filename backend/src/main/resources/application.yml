@@ -1,6 +1,17 @@
 spring:
   application:
     name: ldyn-backend
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${MAIL_SMTP_STARTTLS_ENABLE:true}
+      mail.smtp.connectiontimeout: ${MAIL_SMTP_CONNECTION_TIMEOUT:5000}
+      mail.smtp.timeout: ${MAIL_SMTP_TIMEOUT:5000}
+      mail.smtp.writetimeout: ${MAIL_SMTP_WRITE_TIMEOUT:5000}
   datasource:
     url: ${SPRING_DATASOURCE_URL}
     username: ${SPRING_DATASOURCE_USERNAME}
@@ -48,9 +59,10 @@ ldyn:
     rate-window: 15m
     max-rate-keys: 10000
     mail:
-      adapter: ${LDYN_AUTH_MAIL_ADAPTER:disabled}
-      from: ${LDYN_AUTH_MAIL_FROM:no-reply@local.ldyn}
-      public-base-url: ${LDYN_AUTH_PUBLIC_BASE_URL:http://127.0.0.1:5173}
+      adapter: ${MAIL_ADAPTER:${LDYN_AUTH_MAIL_ADAPTER:disabled}}
+      from: ${MAIL_FROM_ADDRESS:${LDYN_AUTH_MAIL_FROM:no-reply@local.ldyn}}
+      from-name: ${MAIL_FROM_NAME:LDYN}
+      public-base-url: ${APP_FRONTEND_BASE_URL:${LDYN_AUTH_PUBLIC_BASE_URL:http://127.0.0.1:5173}}
       directory: ${LDYN_AUTH_MAIL_DIRECTORY:${java.io.tmpdir}/ldyn-mailbox}
   media:
     # Production deliberately fails closed until an S3-compatible adapter is configured.
