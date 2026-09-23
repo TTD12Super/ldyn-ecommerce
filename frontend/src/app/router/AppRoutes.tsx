@@ -14,6 +14,7 @@ import { RegisterPage } from '../../pages/RegisterPage'
 import { ForgotPasswordPage } from '../../pages/ForgotPasswordPage'
 import { ResetPasswordPage } from '../../pages/ResetPasswordPage'
 import { VerifyEmailPage } from '../../pages/VerifyEmailPage'
+import { PaymentReturnPage } from '../../pages/PaymentReturnPage'
 import { RequireAuth } from '../../features/auth/RequireAuth'
 
 export function AppRoutes() {
@@ -32,6 +33,7 @@ export function AppRoutes() {
         <Route path="forgot-password" element={<ForgotPasswordPage />} />
         <Route path="reset-password" element={<ResetPasswordPage />} />
         <Route path="verify-email" element={<VerifyEmailPage />} />
+        <Route path="payment-return" element={<PaymentReturnPage />} />
         <Route path="checkout" element={<RequireAuth><CheckoutPage /></RequireAuth>} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
