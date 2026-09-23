@@ -27,7 +27,7 @@ class CatalogPersistenceIT extends CatalogPostgresSupport {
 
     @Test void emptyPostgresMigratesWithValidationNumericMoneyAndRequiredIndexes() {
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("11");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("12");
         assertThat(entityManagers.getProperties()).containsEntry("hibernate.hbm2ddl.auto", "validate");
         assertThat(jdbc.queryForList("SELECT table_name FROM information_schema.tables WHERE table_schema='public'", String.class))
                 .contains("products", "product_translations", "categories", "category_translations",

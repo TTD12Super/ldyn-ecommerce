@@ -23,6 +23,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.DefaultCorsProcessor;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -47,7 +48,7 @@ public class SecurityConfiguration {
         cors.setAllowedOrigins(properties.allowedOrigins());
         cors.setAllowCredentials(true);
         cors.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
-        cors.setAllowedHeaders(List.of("Content-Type", "X-CSRF-TOKEN", "X-Request-ID"));
+        cors.setAllowedHeaders(List.of("Content-Type", "X-CSRF-TOKEN", "X-Request-ID", "Idempotency-Key", "X-Payment-Provider", "X-Payment-Signature"));
         cors.setExposedHeaders(List.of("X-Request-ID"));
         cors.setMaxAge(600L);
         var source = new UrlBasedCorsConfigurationSource();
@@ -58,6 +59,7 @@ public class SecurityConfiguration {
         source.registerCorsConfiguration("/api/v1/wishlist/**", adminCors);
         source.registerCorsConfiguration("/api/v1/addresses/**", adminCors);
         source.registerCorsConfiguration("/api/v1/checkout/**", adminCors);
+        source.registerCorsConfiguration("/api/v1/payments/**", adminCors);
         source.registerCorsConfiguration("/**", cors);
         var corsFilter = new CorsFilter(source);
         corsFilter.setCorsProcessor((configuration, request, servletResponse) -> new DefaultCorsProcessor() {
@@ -75,7 +77,8 @@ public class SecurityConfiguration {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 // No servlet HttpSession; LDYN validates its hashed persistent session on every request.
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .csrf(config -> config.csrfTokenRepository(csrf))
+                .csrf(config -> config.csrfTokenRepository(csrf)
+                        .ignoringRequestMatchers(new AntPathRequestMatcher("/api/v1/payments/webhook")))
                 .addFilter(corsFilter)
                 .addFilterBefore(new SessionAuthenticationFilter(service, cookies, mapper, roles), AnonymousAuthenticationFilter.class)
                 .authorizeHttpRequests(authorize -> authorize
@@ -86,8 +89,10 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/logout",
                                 "/api/v1/auth/email-verification/request", "/api/v1/auth/email-verification/confirm",
                                 "/api/v1/auth/password-reset/request", "/api/v1/auth/password-reset/confirm").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/payments/webhook").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/me").authenticated()
                         .requestMatchers("/api/v1/cart/**", "/api/v1/wishlist/**", "/api/v1/addresses/**", "/api/v1/checkout/**").authenticated()
+                        .requestMatchers("/api/v1/payments/**").authenticated()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().denyAll())
                 .exceptionHandling(exceptions -> exceptions

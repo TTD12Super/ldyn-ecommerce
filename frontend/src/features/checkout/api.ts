@@ -14,6 +14,8 @@ export interface Address {
 export interface CheckoutItem { productId: string; sku: string; name: string; slug: string; quantity: number; unitPrice: Money; lineTotal: Money }
 export interface Money { amount: number; currency: 'VND' }
 export interface Checkout { id: string; status: 'READY' | 'EXPIRED' | 'CANCELLED'; items: CheckoutItem[]; subtotal: Money; shippingFee: Money; total: Money; reservationExpiresAt: string; shippingAddress: Omit<Address, 'id' | 'isDefault'> }
+export type PaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'EXPIRED'
+export interface Payment { id: string; checkoutId: string; status: PaymentStatus; amount: Money; currency: 'VND'; provider: string; providerReference: string | null; redirectUrl: string; expiresAt: string; paidAt: string | null }
 
 export class CheckoutRequestError extends Error {
   readonly status: number
@@ -64,4 +66,10 @@ export async function loadCheckout(id: string): Promise<Checkout> {
   if (!record(value) || typeof value.id !== 'string' || !money(value.total)) throw new CheckoutRequestError(502)
   return value as unknown as Checkout
 }
+function parsePayment(value: unknown): Payment {
+  if (!record(value) || typeof value.id !== 'string' || typeof value.checkoutId !== 'string' || !['PENDING', 'PAID', 'FAILED', 'EXPIRED'].includes(String(value.status)) || !money(value.amount) || typeof value.redirectUrl !== 'string') throw new CheckoutRequestError(502)
+  return value as unknown as Payment
+}
+export async function createPayment(checkoutId: string, idempotencyKey: string): Promise<Payment> { return parsePayment(await mutate('/api/v1/payments', 'POST', { checkoutId }, { 'Idempotency-Key': idempotencyKey })) }
+export async function loadPayment(id: string): Promise<Payment> { return parsePayment(await response(`/api/v1/payments/${encodeURIComponent(id)}`)) }
 export interface AddressRequest { recipientName: string; phone: string; provinceCode: string; provinceName: string; wardCode: string; wardName: string; addressLine: string; postalCode?: string; label?: string; isDefault: boolean }

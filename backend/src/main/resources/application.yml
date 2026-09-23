@@ -56,3 +56,8 @@ ldyn:
     # Production deliberately fails closed until an S3-compatible adapter is configured.
     adapter: ${LDYN_MEDIA_ADAPTER:disabled}
     storage-root: ${LDYN_MEDIA_STORAGE_ROOT:}
+  payment:
+    provider: ${LDYN_PAYMENT_PROVIDER:disabled}
+    public-base-url: ${LDYN_PAYMENT_PUBLIC_BASE_URL:http://127.0.0.1:5173}
+    simulated-secret: ${LDYN_PAYMENT_SIMULATED_SECRET:local-only-payment-secret}
+    ttl: ${LDYN_PAYMENT_TTL:15m}
