@@ -57,14 +57,15 @@ java -jar target/ldyn-backend-0.1.0-SNAPSHOT.jar \
   --spring.profiles.active=local --ldyn.auth.local-http=true
 ```
 
-Customer email delivery is selected explicitly with `LDYN_AUTH_MAIL_ADAPTER`.
-The default `disabled` adapter fails closed. The `local` Spring profile defaults
-to the `file` adapter, which writes one-time verification and reset messages to
-`${java.io.tmpdir}/ldyn-mailbox` without exposing a mailbox HTTP endpoint. Set
-`LDYN_AUTH_MAIL_DIRECTORY` to change that local folder. Production SMTP uses
-`LDYN_AUTH_MAIL_ADAPTER=smtp`, `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`,
-`SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `LDYN_AUTH_MAIL_FROM`, and
-`LDYN_AUTH_PUBLIC_BASE_URL`; it never falls back to local files.
+Customer email delivery is selected explicitly with `MAIL_ADAPTER` (the legacy
+`LDYN_AUTH_MAIL_ADAPTER` name remains supported). The default `disabled` adapter
+fails closed. The `local` Spring profile defaults to the `file` adapter, which
+writes one-time verification and reset messages to `${java.io.tmpdir}/ldyn-mailbox`
+without exposing a mailbox HTTP endpoint. Set `LDYN_AUTH_MAIL_DIRECTORY` to
+change that local folder. Production SMTP uses `MAIL_ADAPTER=smtp`, `MAIL_HOST`,
+`MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`,
+`MAIL_FROM_NAME` and `APP_FRONTEND_BASE_URL`; it never falls back to local files
+and fails fast when host, credentials, sender or frontend URL are missing.
 The local adapter does not deliver to Gmail or another external inbox; open the
 latest mailbox file or configure SMTP before testing real delivery.
 

@@ -86,11 +86,17 @@ session authenticated with the old password. Reset does not bypass email verific
 closed before account lookup, including for unknown email. The local profile uses
 the filesystem adapter and writes one-time messages to `${java.io.tmpdir}/ldyn-mailbox`;
 it is not an external email service. Production must set
-`LDYN_AUTH_MAIL_ADAPTER=smtp`, `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`,
-`SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `LDYN_AUTH_MAIL_FROM` and
-`LDYN_AUTH_PUBLIC_BASE_URL`. SMTP never falls back to local files. Registration
-rolls back on delivery failure. TestMailbox exists only under `src/test` and is
-not packaged or exposed through HTTP.
+`MAIL_ADAPTER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`,
+`MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` and `APP_FRONTEND_BASE_URL` (the legacy
+`LDYN_AUTH_*` names remain supported). SMTP never falls back to local files and
+fails fast when required configuration is missing. Registration rolls back on
+delivery failure. TestMailbox exists only under `src/test` and is not packaged or
+exposed through HTTP.
+
+SMTP messages contain both plain text and HTML alternatives. Verification links
+target `/verify-email?token=...`; password-reset links target
+`/reset-password?token=...`. SMTP connection, read and write timeouts default to
+5 seconds. The adapter uses Spring Mail and never logs credentials or raw tokens.
 
 A real adapter must use a fixed trusted UI URL, never a client-provided redirect;
 use a fragment or manually entered challenge and POST the token for confirmation.
