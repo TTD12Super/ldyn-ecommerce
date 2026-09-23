@@ -112,15 +112,18 @@ set +a
 export SPRING_DATASOURCE_URL="jdbc:postgresql://127.0.0.1:${POSTGRES_PORT:-15432}/${POSTGRES_DB:-ldyn_local}"
 export SPRING_DATASOURCE_USERNAME="${POSTGRES_USER:-ldyn_local}"
 export SPRING_DATASOURCE_PASSWORD="${POSTGRES_PASSWORD:-ldyn_local_postgres_only}"
-unset SPRING_PROFILES_ACTIVE
+export SPRING_PROFILES_ACTIVE=local
 export SERVER_ADDRESS=127.0.0.1
 export SERVER_PORT=18080
 
-java -jar backend/target/ldyn-backend-0.1.0-SNAPSHOT.jar
+java -jar backend/target/ldyn-backend-0.1.0-SNAPSHOT.jar --ldyn.auth.local-http=true
 ```
 
 This uses the normal application configuration, not the H2 test profile. Startup
 must show a PostgreSQL connection, Flyway validation and JPA initialization.
+The local profile writes verification and password-reset messages to
+`${java.io.tmpdir}/ldyn-mailbox`; it does not send to external inboxes. Set the
+SMTP variables documented in `backend/README.md` when real email delivery is needed.
 Hibernate remains `ddl-auto=validate`; Flyway remains enabled. Task 004 created
 `users`; Task 005 adds customer authentication tables and verification state. See
 [authentication configuration](../../backend/AUTHENTICATION.md). No

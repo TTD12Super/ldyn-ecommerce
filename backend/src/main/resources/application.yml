@@ -47,6 +47,11 @@ ldyn:
     account-limit: 10
     rate-window: 15m
     max-rate-keys: 10000
+    mail:
+      adapter: ${LDYN_AUTH_MAIL_ADAPTER:disabled}
+      from: ${LDYN_AUTH_MAIL_FROM:no-reply@local.ldyn}
+      public-base-url: ${LDYN_AUTH_PUBLIC_BASE_URL:http://127.0.0.1:5173}
+      directory: ${LDYN_AUTH_MAIL_DIRECTORY:${java.io.tmpdir}/ldyn-mailbox}
   media:
     # Production deliberately fails closed until an S3-compatible adapter is configured.
     adapter: ${LDYN_MEDIA_ADAPTER:disabled}

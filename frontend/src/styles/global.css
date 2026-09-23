@@ -128,6 +128,8 @@ p { line-height: 1.78; }
 .auth-form input:focus { border-color: var(--jade); outline: 2px solid rgba(163, 132, 85, .35); outline-offset: 2px; }
 .auth-form .button { margin-top: .4rem; }
 .auth-hint { margin: -.25rem 0 .2rem; color: var(--muted); font-size: .82rem; line-height: 1.6; }
+.auth-feedback { margin: 0; color: var(--muted); font-size: .95rem; }
+.auth-resend-form { margin-top: 1.25rem; }
 .auth-error, .auth-success { margin: 0; padding: .85rem 1rem; border-radius: var(--radius-sm); font-size: .9rem; line-height: 1.55; }
 .auth-error { border: 1px solid #d9b8ad; background: #fff4f0; color: #7c3023; }
 .auth-success { display: grid; gap: 1rem; border: 1px solid #bfd5c5; background: #f2f8f3; color: var(--jade-deep); }

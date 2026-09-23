@@ -7,6 +7,7 @@ import com.ldyn.identity.domain.ChallengePurpose;
 import java.time.Clock;
 import java.time.Instant;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,7 +17,7 @@ import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(AuthProperties.class)
+@EnableConfigurationProperties({AuthProperties.class, AuthMailProperties.class})
 public class AuthConfiguration {
     @Bean Clock authClock() { return Clock.systemUTC(); }
     @Bean PasswordEncoder passwordEncoder() {
@@ -34,7 +35,9 @@ public class AuthConfiguration {
     AuthRateLimiter authRateLimiter(AuthProperties properties, TokenSecrets secrets, Clock clock) {
         return new LocalAuthRateLimiter(properties, secrets, clock);
     }
-    @Bean @ConditionalOnMissingBean(AuthEmailDelivery.class)
+    @Bean
+    @ConditionalOnMissingBean(AuthEmailDelivery.class)
+    @ConditionalOnProperty(name = "ldyn.auth.mail.adapter", havingValue = "disabled", matchIfMissing = true)
     AuthEmailDelivery unavailableEmailDelivery() {
         return new AuthEmailDelivery() {
             @Override public void requireAvailable() {

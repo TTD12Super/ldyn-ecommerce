@@ -52,8 +52,21 @@ There are no default runtime credentials. Spring does not load `.env` files;
 the name-only `.env.example` documents variables and is not a secret source.
 
 ```bash
-java -jar target/ldyn-backend-0.1.0-SNAPSHOT.jar
+# Local development: enable the file mailbox and HTTP cookies.
+java -jar target/ldyn-backend-0.1.0-SNAPSHOT.jar \
+  --spring.profiles.active=local --ldyn.auth.local-http=true
 ```
+
+Customer email delivery is selected explicitly with `LDYN_AUTH_MAIL_ADAPTER`.
+The default `disabled` adapter fails closed. The `local` Spring profile defaults
+to the `file` adapter, which writes one-time verification and reset messages to
+`${java.io.tmpdir}/ldyn-mailbox` without exposing a mailbox HTTP endpoint. Set
+`LDYN_AUTH_MAIL_DIRECTORY` to change that local folder. Production SMTP uses
+`LDYN_AUTH_MAIL_ADAPTER=smtp`, `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`,
+`SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `LDYN_AUTH_MAIL_FROM`, and
+`LDYN_AUTH_PUBLIC_BASE_URL`; it never falls back to local files.
+The local adapter does not deliver to Gmail or another external inbox; open the
+latest mailbox file or configure SMTP before testing real delivery.
 
 Normal startup requires a reachable PostgreSQL database. Hibernate uses
 `ddl-auto=validate`, Open Session in View is off, and JDBC timestamps use UTC.
