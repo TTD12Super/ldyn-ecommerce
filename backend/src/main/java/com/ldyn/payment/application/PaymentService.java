@@ -3,6 +3,7 @@ package com.ldyn.payment.application;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ldyn.inventory.application.InventoryService;
+import com.ldyn.order.application.OrderService;
 import com.ldyn.payment.domain.PaymentFailure;
 import com.ldyn.payment.domain.PaymentStatus;
 import com.ldyn.payment.infrastructure.PaymentRepository;
@@ -28,10 +29,11 @@ public class PaymentService {
     private final InventoryService inventory;
     private final ObjectMapper mapper;
     private final TransactionTemplate transactions;
+    private final OrderService orders;
     private final Clock clock = Clock.systemUTC();
 
-    public PaymentService(PaymentRepository repository, PaymentProvider provider, InventoryService inventory, ObjectMapper mapper, PlatformTransactionManager tx) {
-        this.repository = repository; this.provider = provider; this.inventory = inventory; this.mapper = mapper; this.transactions = new TransactionTemplate(tx);
+    public PaymentService(PaymentRepository repository, PaymentProvider provider, InventoryService inventory, ObjectMapper mapper, PlatformTransactionManager tx, OrderService orders) {
+        this.repository = repository; this.provider = provider; this.inventory = inventory; this.mapper = mapper; this.transactions = new TransactionTemplate(tx); this.orders = orders;
     }
 
     @Transactional
@@ -108,6 +110,7 @@ public class PaymentService {
         if (reservations.size() != repository.checkoutItemCount(payment.checkoutId())) throw new PaymentFailure(409, "PAYMENT_RESERVATION_UNAVAILABLE");
         reservations.forEach(id -> inventory.finalizeReservation(id, payment.customerId()));
         repository.markPaid(payment.id(), webhook.providerReference(), now);
+        orders.createFromPayment(payment.id(), payment.customerId(), payment.checkoutId());
         try {
             repository.insertOutbox(payment.id(), mapper.writeValueAsString(Map.of("paymentId", payment.id(), "checkoutId", payment.checkoutId(), "amount", payment.amount().toPlainString(), "currency", payment.currency(), "provider", providerName, "providerReference", webhook.providerReference(), "paidAt", now.toString())), now);
         } catch (JsonProcessingException e) { throw new PaymentFailure(500, "PAYMENT_OUTBOX_FAILED"); }

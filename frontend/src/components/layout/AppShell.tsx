@@ -71,12 +71,12 @@ export function AppShell() {
               <UserIcon /><span>{t('accountLabel')}</span><ChevronIcon open={accountOpen} />
             </button>
             {accountOpen && <div className="account-menu" id="account-menu" role="menu">
-              {current.data ? <><span className="account-menu-email" role="presentation">{current.data.email}</span><button className="account-menu-item" type="button" role="menuitem" onClick={() => logoutMutation.mutate()} disabled={logoutMutation.isPending}>{logoutMutation.isPending ? t('authSigningOut') : t('authLogout')}</button></>
+              {current.data ? <><span className="account-menu-email" role="presentation">{current.data.email}</span><Link className="account-menu-item" role="menuitem" to="/orders" onClick={() => setAccountOpen(false)}>{t('accountOrders')}</Link><button className="account-menu-item" type="button" role="menuitem" onClick={() => logoutMutation.mutate()} disabled={logoutMutation.isPending}>{logoutMutation.isPending ? t('authSigningOut') : t('authLogout')}</button></>
                 : <><Link className="account-menu-item" role="menuitem" to="/login" onClick={() => setAccountOpen(false)}>{t('authLoginAction')}</Link><Link className="account-menu-item" role="menuitem" to="/register" onClick={() => setAccountOpen(false)}>{t('authRegisterAction')}</Link><Link className="account-menu-item account-menu-muted" role="menuitem" to="/forgot-password" onClick={() => setAccountOpen(false)}>{t('authForgotPassword')}</Link></>}
             </div>}
           </div>
           <div className="mobile-account-links">
-            {current.data ? <><span className="mobile-account-email">{current.data.email}</span><button className="account-action" type="button" onClick={() => logoutMutation.mutate()} disabled={logoutMutation.isPending}>{logoutMutation.isPending ? t('authSigningOut') : t('authLogout')}</button></>
+            {current.data ? <><span className="mobile-account-email">{current.data.email}</span><Link to="/orders" onClick={() => setMenuOpen(false)}>{t('accountOrders')}</Link><button className="account-action" type="button" onClick={() => logoutMutation.mutate()} disabled={logoutMutation.isPending}>{logoutMutation.isPending ? t('authSigningOut') : t('authLogout')}</button></>
               : <><Link to="/login" onClick={() => setMenuOpen(false)}>{t('authLoginAction')}</Link><Link to="/register" onClick={() => setMenuOpen(false)}>{t('authRegisterAction')}</Link><Link to="/forgot-password" onClick={() => setMenuOpen(false)}>{t('authForgotPassword')}</Link></>}
           </div>
         </div>
@@ -103,7 +103,7 @@ export function AppShell() {
           <div className="footer-intro"><span className="footer-brand">LDYN<span aria-hidden="true">.</span></span><p>{t('siteDescription')}</p><p className="footer-neutral-copy">{t('footerNeutralCopy')}</p></div>
           <div className="footer-column"><h2 id="footer-shop-title">{t('footerShopTitle')}</h2><Link to="/products">{t('catalogTitle')}</Link><Link to="/compare">{t('compareTitle')}</Link><Link to="/wishlist">{t('wishlistTitle')}</Link></div>
           <div className="footer-column"><h2 id="footer-information-title">{t('footerInformationTitle')}</h2><Link to="/products">{t('footerGemologyLink')}</Link><span>{t('footerCertificateNote')}</span></div>
-          <div className="footer-column"><h2 id="footer-customer-title">{t('footerCustomerTitle')}</h2><Link to="/cart">{t('cartTitle')}</Link>{current.data ? <span className="footer-account">{current.data.email}</span> : <><Link to="/login">{t('authLoginAction')}</Link><Link to="/register">{t('authRegisterAction')}</Link></>}<Link to="/forgot-password">{t('authForgotPassword')}</Link></div>
+          <div className="footer-column"><h2 id="footer-customer-title">{t('footerCustomerTitle')}</h2><Link to="/cart">{t('cartTitle')}</Link>{current.data ? <><Link to="/orders">{t('accountOrders')}</Link><span className="footer-account">{current.data.email}</span></> : <><Link to="/login">{t('authLoginAction')}</Link><Link to="/register">{t('authRegisterAction')}</Link></>}<Link to="/forgot-password">{t('authForgotPassword')}</Link></div>
         </div>
         <div className="footer-bottom"><span>© LDYN</span><span>{t('openingNote')}</span></div>
       </footer>
