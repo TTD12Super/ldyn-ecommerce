@@ -32,7 +32,23 @@ class PaymentContractIT extends CatalogPostgresSupport {
         assertThat(signed.getStatus()).isEqualTo(204); assertThat(user.json(user.getPath("/api/v1/payments/" + payment.get("id").asText())).get("status").asText()).isEqualTo("PAID");
         assertThat(jdbc.queryForObject("SELECT sold_quantity FROM inventory_items WHERE product_id=?", Integer.class, productId)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_events WHERE event_type='PaymentCompleted'", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_events WHERE event_type='OrderCreated'", Integer.class)).isEqualTo(1);
+        var orders = user.getPath("/api/v1/orders");
+        assertThat(orders.getStatus()).isEqualTo(200);
+        JsonNode order = user.json(orders).get(0);
+        assertThat(order.get("status").asText()).isEqualTo("CONFIRMED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM orders WHERE payment_id=?", Integer.class, UUID.fromString(payment.get("id").asText()))).isEqualTo(1);
+        assertThat(user.getPath("/api/v1/orders/" + order.get("id").asText()).getStatus()).isEqualTo(200);
+        verifiedCustomer("payment-other@example.com");
+        MockBrowser other = loggedIn("payment-other@example.com");
+        assertThat(other.getPath("/api/v1/orders/" + order.get("id").asText()).getStatus()).isEqualTo(404);
+        assertThat(admin.getPath("/api/v1/admin/orders").getStatus()).isEqualTo(200);
+        assertThat(admin.postJson("/api/v1/admin/orders/" + order.get("id").asText() + "/status", Map.of("status", "PREPARING", "reason", "Inventory is being prepared")).getStatus()).isEqualTo(200);
+        assertThat(admin.postJson("/api/v1/admin/orders/" + order.get("id").asText() + "/status", Map.of("status", "READY_TO_SHIP")).getStatus()).isEqualTo(200);
+        assertThat(admin.postJson("/api/v1/admin/orders/" + order.get("id").asText() + "/status", Map.of("status", "CONFIRMED")).getStatus()).isEqualTo(409);
         assertThat(user.send(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/payments/webhook").header("X-Payment-Provider", "simulated").header("X-Payment-Signature", SimulatedPaymentProvider.signatureFor("local-only-payment-secret", raw)).contentType("application/json").content(raw)).getStatus()).isEqualTo(204);
         assertThat(jdbc.queryForObject("SELECT sold_quantity FROM inventory_items WHERE product_id=?", Integer.class, productId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM orders WHERE payment_id=?", Integer.class, UUID.fromString(payment.get("id").asText()))).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_events WHERE event_type='OrderCreated'", Integer.class)).isEqualTo(1);
     }
 }
