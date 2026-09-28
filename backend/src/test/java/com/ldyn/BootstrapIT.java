@@ -42,7 +42,7 @@ class BootstrapIT extends com.ldyn.support.PostgresBootstrapSupport {
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
         assertThat(flyway.info().all())
                 .filteredOn(info -> info.getVersion() != null)
-                        .extracting(info -> info.getVersion().getVersion()).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17");
+                        .extracting(info -> info.getVersion().getVersion()).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18");
 
         // The schema includes the completed checkout address foundation.
         try (Connection connection = dataSource.getConnection();
@@ -58,7 +58,7 @@ class BootstrapIT extends com.ldyn.support.PostgresBootstrapSupport {
                     "gemological_profiles", "jewelry_attributes", "product_discovery_profiles", "product_discovery_attributes", "product_certificates", "stored_objects",
                     "product_media", "product_media_translations", "certificate_attachments", "inventory_items", "inventory_reservations", "carts", "cart_items", "wishlists",
                     "customer_addresses", "checkouts", "checkout_items", "checkout_address_snapshots", "payment_intents", "payment_webhook_receipts", "outbox_events",
-                    "notifications", "orders", "order_items", "order_address_snapshots", "order_status_history", "product_answers", "product_questions", "product_reviews", "shipments", "knowledge_articles", "knowledge_article_translations");
+                    "notifications", "orders", "order_items", "order_address_snapshots", "order_status_history", "product_answers", "product_questions", "product_reviews", "shipments", "knowledge_articles", "knowledge_article_translations", "behavior_events");
         }
     }
 

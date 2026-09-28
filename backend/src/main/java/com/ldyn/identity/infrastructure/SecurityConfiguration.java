@@ -89,7 +89,7 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/logout",
                                 "/api/v1/auth/email-verification/request", "/api/v1/auth/email-verification/confirm",
                                 "/api/v1/auth/password-reset/request", "/api/v1/auth/password-reset/confirm").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/payments/webhook").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/payments/webhook", "/api/v1/behavior/events").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/me").authenticated()
                         .requestMatchers("/api/v1/cart/**", "/api/v1/wishlist/**", "/api/v1/addresses/**", "/api/v1/checkout/**").authenticated()
                         .requestMatchers("/api/v1/orders/**").authenticated()

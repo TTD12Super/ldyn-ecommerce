@@ -82,7 +82,7 @@ class CartWishlistIT extends CatalogPostgresSupport {
         var old = Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).target("8").load();
         assertThat(old.migrate().migrationsExecuted).isEqualTo(8);
         var upgrade = Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load();
-        assertThat(upgrade.migrate().migrationsExecuted).isEqualTo(9);
+        assertThat(upgrade.migrate().migrationsExecuted).isEqualTo(10);
         assertThat(upgrade.validateWithResult().validationSuccessful).isTrue();
         assertThat(jdbc.queryForList("SELECT table_name FROM information_schema.tables WHERE table_schema=?", String.class, schema))
                 .contains("carts", "cart_items", "wishlists");

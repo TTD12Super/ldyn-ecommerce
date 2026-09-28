@@ -35,7 +35,7 @@ class AuthenticationPersistenceIT extends AuthPostgresSupport {
         var customer = service.register(email, PASSWORD);
         String verification = mailbox.token(email, ChallengePurpose.VERIFY_EMAIL);
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("17");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("18");
         assertThat(entityManagers.getProperties()).containsEntry("hibernate.hbm2ddl.auto", "validate");
         var em = entityManagers.createEntityManager();
         try { assertThat(em.find(User.class, customer.id()).isEmailVerified()).isFalse(); }

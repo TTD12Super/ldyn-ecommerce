@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { LanguageSelector } from '../ui/LanguageSelector'
 import { CurrencySelector } from '../ui/CurrencySelector'
 import { formatVnd } from '../../features/catalog/formatPrice'
 import { loadCart, removeCartItem, ShoppingRequestError, type Cart } from '../../features/shopping/api'
 import { logout } from '../../features/auth/api'
+import { track } from '../../features/behavior/tracker'
 import { clearCustomerQueries, useCurrentUser } from '../../features/auth/session'
 
 export function AppShell() {
@@ -20,11 +21,13 @@ export function AppShell() {
   const accountRef = useRef<HTMLDivElement>(null)
   const client = useQueryClient()
   const navigate = useNavigate()
+  const location = useLocation()
   const current = useCurrentUser()
   const logoutMutation = useMutation({ mutationFn: logout, onSuccess: () => { clearCustomerQueries(client); setMenuOpen(false); setCartOpen(false); setAccountOpen(false); void navigate('/') } })
   const cart = useQuery({ queryKey: ['cart', locale], queryFn: ({ signal }) => loadCart(locale, signal), enabled: cartOpen, retry: false, staleTime: 30_000 })
   const remove = useMutation({ mutationFn: removeCartItem, onSuccess: () => client.invalidateQueries({ queryKey: ['cart', locale] }) })
   const cartCount = cart.data?.items.reduce((total, item) => total + item.quantity, 0) ?? 0
+  useEffect(() => { track('PAGE_VIEW', { path: location.pathname }) }, [location.pathname])
 
   useEffect(() => {
     document.documentElement.lang = language
