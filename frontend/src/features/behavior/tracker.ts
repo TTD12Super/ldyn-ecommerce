@@ -1,0 +1,7 @@
+type BehaviorEvent = { type: string; metadata: Record<string, unknown>; occurredAt: string }
+const allowed = new Set(['PRODUCT_IMPRESSION','PRODUCT_VIEW','LONG_PRODUCT_VIEW','IMAGE_ZOOM','VIDEO_PLAY','CERTIFICATE_VIEW','SEARCH','FILTER_APPLIED','PRODUCT_COMPARE','ADD_TO_WISHLIST','ADD_TO_CART','CHECKOUT_STARTED','PURCHASED','ARTICLE_VIEW','PAGE_VIEW'])
+const queue: BehaviorEvent[] = []
+function sessionId() { const key = 'ldyn-behavior-session'; const existing = localStorage.getItem(key); if (existing) return existing; const value = `${crypto.randomUUID().replaceAll('-', '')}`; localStorage.setItem(key, value); return value }
+async function flush() { if (!queue.length) return; const events = queue.splice(0, 50); try { const csrf = await fetch('/api/v1/auth/csrf', { credentials: 'include' }).then(r => r.json()) as { headerName: string; token: string }; await fetch('/api/v1/behavior/events', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-Behavior-Session': sessionId(), [csrf.headerName]: csrf.token }, body: JSON.stringify({ events }) }) } catch { queue.unshift(...events) } }
+export function track(type: string, metadata: Record<string, unknown> = {}) { if (!allowed.has(type) || Object.keys(metadata).length > 32 || 'recommendationScore' in metadata || 'score' in metadata) return; queue.push({ type, metadata, occurredAt: new Date().toISOString() }); if (queue.length >= 10) void flush() }
+window.setInterval(() => void flush(), 2500)
