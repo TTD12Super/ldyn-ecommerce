@@ -6,6 +6,7 @@ import com.ldyn.order.domain.OrderFailure;
 import com.ldyn.order.domain.OrderRules;
 import com.ldyn.order.domain.OrderStatus;
 import com.ldyn.order.infrastructure.OrderRepository;
+import com.ldyn.shipping.application.ShippingService;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
@@ -16,10 +17,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class OrderService {
     private final OrderRepository repository;
     private final ObjectMapper mapper;
+    private final ShippingService shipping;
 
-    public OrderService(OrderRepository repository, ObjectMapper mapper) {
+    public OrderService(OrderRepository repository, ObjectMapper mapper, ShippingService shipping) {
         this.repository = repository;
         this.mapper = mapper;
+        this.shipping = shipping;
     }
 
     @Transactional
@@ -82,6 +85,7 @@ public class OrderService {
         var now = repository.now();
         repository.updateStatus(orderId, next, now);
         repository.insertHistory(orderId, current.status(), next, "ADMIN", admin, safeReason, now);
+        if (next == OrderStatus.READY_TO_SHIP) shipping.requestForOrder(orderId);
         return repository.byId(orderId).orElseThrow();
     }
 }

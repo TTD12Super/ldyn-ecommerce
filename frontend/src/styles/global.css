@@ -634,6 +634,9 @@ body { font-size: 1.03rem; }
 .order-cost .order-total { margin-top: .5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); color: var(--ink); font-weight: 600; }
 .order-cost .order-total dd { color: var(--jade-deep); font-family: var(--display); font-size: 1.55rem; font-weight: 400; }
 .order-support { padding: 1.5rem; border-radius: var(--radius-md); background: #edf5ef; }
+.order-shipment { background: #f4f8f4; }
+.order-shipment h2 { margin: .45rem 0 .6rem; font-size: 1.35rem; }
+.order-shipment p:last-child { margin: 0; color: var(--muted); line-height: 1.65; }
 .order-support h2 { margin: .55rem 0 .7rem; font-size: 1.35rem; }
 .order-support p:last-child { margin: 0; color: var(--muted); line-height: 1.65; }
 
