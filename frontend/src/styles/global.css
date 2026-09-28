@@ -95,6 +95,14 @@ button, input, select { font: inherit; }
 .mobile-quick-links { display: none; }
 .language-selector select { min-height: 40px; min-width: 60px; padding: 0.45rem 0.65rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: transparent; color: var(--ink); cursor: pointer; font-size: 0.72rem; letter-spacing: 0.08em; }
 .main-content { flex: 1; min-width: 0; width: 100%; }
+.content-page { width: min(1120px, calc(100% - 2rem)); margin: 0 auto; padding: clamp(3rem, 8vw, 7rem) 0; }
+.content-page h1 { margin: .5rem 0 2rem; max-width: 18ch; }
+.content-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.25rem; }
+.content-card { padding: 1.5rem; border: 1px solid var(--line); background: var(--surface-warm); }
+.content-card h2 { margin: .6rem 0; font-size: 1.6rem; }
+.content-card h2 a { text-decoration: none; }
+.knowledge-article { max-width: 820px; }
+.article-body { max-width: 68ch; font-size: 1.08rem; }
 
 .skip-link { position: absolute; top: 0.5rem; left: 1rem; z-index: 10; padding: 0.75rem 1rem; background: var(--jade-deep); color: #fff; transform: translateY(-200%); }
 .skip-link:focus { transform: translateY(0); }
