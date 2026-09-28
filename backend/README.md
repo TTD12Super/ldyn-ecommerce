@@ -153,3 +153,13 @@ guide for forward-fix and provider-delivery considerations. Executable GitHub CI
 belongs to a later task.
 CI is N/A while `.github/workflows/` contains only its placeholder; Task 028 owns
 CI quality gates.
+
+## Notifications
+
+Task 017 stores transactional notification attempts in `notifications` and
+processes `OrderCreated` and `ShipmentRequested` outbox events asynchronously.
+Local development writes `.eml` files to the temporary notification directory;
+set `LDYN_NOTIFICATION_ADAPTER=smtp` with the existing Spring mail settings for
+SMTP delivery. Delivery failures are retained with bounded attempts and can be
+listed/retried by an admin through `/api/v1/admin/notifications`. Zalo remains
+an integration point until business credentials and approved templates exist.

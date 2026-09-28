@@ -7,3 +7,7 @@ ldyn:
     provider: ${LDYN_PAYMENT_PROVIDER:simulated}
   shipping:
     provider: ${LDYN_SHIPPING_PROVIDER:simulated}
+  notifications:
+    adapter: ${LDYN_NOTIFICATION_ADAPTER:file}
+    directory: ${LDYN_NOTIFICATION_DIRECTORY:${java.io.tmpdir}/ldyn-notifications}
+    worker-enabled: ${LDYN_NOTIFICATION_WORKER_ENABLED:true}

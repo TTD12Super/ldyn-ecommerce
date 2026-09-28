@@ -11,3 +11,5 @@ spring:
 ldyn.inventory.expiry-enabled: false
 ldyn.shipping.provider: simulated
 ldyn.shipping.worker-enabled: false
+ldyn.notifications.adapter: file
+ldyn.notifications.worker-enabled: false

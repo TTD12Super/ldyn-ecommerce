@@ -6,6 +6,7 @@ import com.ldyn.catalog.support.CatalogPostgresSupport;
 import com.ldyn.identity.support.MockBrowser;
 import com.ldyn.inventory.application.InventoryService;
 import com.ldyn.shipping.application.ShippingService;
+import com.ldyn.notification.application.NotificationService;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,7 @@ import org.springframework.test.context.TestPropertySource;
 class PaymentContractIT extends CatalogPostgresSupport {
     @Autowired InventoryService inventory;
     @Autowired ShippingService shipping;
+    @Autowired NotificationService notifications;
     @Test void idempotentPaymentAndVerifiedWebhookFinalizeReservationOnce() throws Exception {
         var admin = admin(); var product = publish(admin, createProduct(admin, product("PAY", "payment-product"))); UUID productId = UUID.fromString(product.get("id").asText()); inventory.initialize(productId, 1);
         verifiedCustomer("payment-user@example.com"); MockBrowser user = loggedIn("payment-user@example.com");
@@ -39,6 +41,8 @@ class PaymentContractIT extends CatalogPostgresSupport {
         assertThat(orders.getStatus()).isEqualTo(200);
         JsonNode order = user.json(orders).get(0);
         assertThat(order.get("status").asText()).isEqualTo("CONFIRMED");
+        assertThat(notifications.processPending()).isGreaterThanOrEqualTo(1);
+        assertThat(notifications.list()).anyMatch(value -> value.notificationType().equals("ORDER_CONFIRMED") && value.status().equals("SENT"));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM orders WHERE payment_id=?", Integer.class, UUID.fromString(payment.get("id").asText()))).isEqualTo(1);
         assertThat(user.getPath("/api/v1/orders/" + order.get("id").asText()).getStatus()).isEqualTo(200);
         verifiedCustomer("payment-other@example.com");
