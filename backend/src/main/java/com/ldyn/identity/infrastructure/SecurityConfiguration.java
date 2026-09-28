@@ -83,7 +83,7 @@ public class SecurityConfiguration {
                 .addFilterBefore(new SessionAuthenticationFilter(service, cookies, mapper, roles), AnonymousAuthenticationFilter.class)
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.GET, "/api/v1/health", "/api/v1/auth/csrf").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/products", "/api/v1/products/{slug}",
+                        .requestMatchers(HttpMethod.GET, "/api/v1/products", "/api/v1/products/{slug}", "/api/v1/products/{slug}/reviews", "/api/v1/products/{slug}/questions",
                                 "/api/v1/categories", "/api/v1/categories/{slug}",
                                 "/api/v1/collections", "/api/v1/collections/{slug}", "/api/v1/assets/{id}").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/logout",
@@ -93,6 +93,7 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/me").authenticated()
                         .requestMatchers("/api/v1/cart/**", "/api/v1/wishlist/**", "/api/v1/addresses/**", "/api/v1/checkout/**").authenticated()
                         .requestMatchers("/api/v1/orders/**").authenticated()
+                        .requestMatchers("/api/v1/products/*/reviews", "/api/v1/products/*/questions").authenticated()
                         .requestMatchers("/api/v1/payments/**").authenticated()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().denyAll())
