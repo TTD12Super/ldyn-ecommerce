@@ -9,3 +9,5 @@ spring:
 
 # Explicit expiry invocations keep concurrency/clock tests deterministic.
 ldyn.inventory.expiry-enabled: false
+ldyn.shipping.provider: simulated
+ldyn.shipping.worker-enabled: false

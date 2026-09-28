@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.ldyn.catalog.support.CatalogPostgresSupport;
 import com.ldyn.identity.support.MockBrowser;
 import com.ldyn.inventory.application.InventoryService;
+import com.ldyn.shipping.application.ShippingService;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,7 @@ import org.springframework.test.context.TestPropertySource;
 @TestPropertySource(properties = "ldyn.payment.provider=simulated")
 class PaymentContractIT extends CatalogPostgresSupport {
     @Autowired InventoryService inventory;
+    @Autowired ShippingService shipping;
     @Test void idempotentPaymentAndVerifiedWebhookFinalizeReservationOnce() throws Exception {
         var admin = admin(); var product = publish(admin, createProduct(admin, product("PAY", "payment-product"))); UUID productId = UUID.fromString(product.get("id").asText()); inventory.initialize(productId, 1);
         verifiedCustomer("payment-user@example.com"); MockBrowser user = loggedIn("payment-user@example.com");
@@ -45,6 +47,15 @@ class PaymentContractIT extends CatalogPostgresSupport {
         assertThat(admin.getPath("/api/v1/admin/orders").getStatus()).isEqualTo(200);
         assertThat(admin.postJson("/api/v1/admin/orders/" + order.get("id").asText() + "/status", Map.of("status", "PREPARING", "reason", "Inventory is being prepared")).getStatus()).isEqualTo(200);
         assertThat(admin.postJson("/api/v1/admin/orders/" + order.get("id").asText() + "/status", Map.of("status", "READY_TO_SHIP")).getStatus()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM shipments WHERE order_id=?", Integer.class, UUID.fromString(order.get("id").asText()))).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_events WHERE event_type='ShipmentRequested'", Integer.class)).isEqualTo(1);
+        assertThat(admin.getPath("/api/v1/admin/orders/" + order.get("id").asText() + "/shipment").getStatus()).isEqualTo(200);
+        assertThat(shipping.processPending()).isEqualTo(1);
+        var shipment = user.json(user.getPath("/api/v1/orders/" + order.get("id").asText() + "/shipment"));
+        assertThat(shipment.get("status").asText()).isEqualTo("CREATED");
+        assertThat(shipment.get("trackingNumber").asText()).startsWith("SPXVN");
+        assertThat(other.getPath("/api/v1/orders/" + order.get("id").asText() + "/shipment").getStatus()).isEqualTo(404);
+        assertThat(admin.postJson("/api/v1/admin/orders/" + order.get("id").asText() + "/shipment/refresh", Map.of()).getStatus()).isEqualTo(200);
         assertThat(admin.postJson("/api/v1/admin/orders/" + order.get("id").asText() + "/status", Map.of("status", "CONFIRMED")).getStatus()).isEqualTo(409);
         assertThat(user.send(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/payments/webhook").header("X-Payment-Provider", "simulated").header("X-Payment-Signature", SimulatedPaymentProvider.signatureFor("local-only-payment-secret", raw)).contentType("application/json").content(raw)).getStatus()).isEqualTo(204);
         assertThat(jdbc.queryForObject("SELECT sold_quantity FROM inventory_items WHERE product_id=?", Integer.class, productId)).isEqualTo(1);

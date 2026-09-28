@@ -38,6 +38,19 @@ export interface OrderDetail extends OrderListItem {
   statusHistory: { id: string; fromStatus: OrderStatus | null; toStatus: OrderStatus; actorType: string; reason: string | null; createdAt: string }[]
 }
 
+export type ShipmentStatus = 'NOT_CREATED' | 'CREATED' | 'WAITING_PICKUP' | 'PICKED_UP' | 'IN_TRANSIT' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'DELIVERY_FAILED' | 'RETURNING' | 'RETURNED'
+
+export interface Shipment {
+  id: string
+  orderId: string
+  provider: string
+  status: ShipmentStatus
+  trackingNumber: string | null
+  customerShippingFee: { amount: number; currency: 'VND' }
+  updatedAt: string
+  deliveredAt: string | null
+}
+
 export class OrderRequestError extends Error {
   readonly status: number
   readonly code: string | undefined
@@ -74,3 +87,8 @@ function parseDetail(value: unknown): OrderDetail {
 
 export async function loadOrders(signal?: AbortSignal): Promise<OrderListItem[]> { return parseList(await request('/api/v1/orders', signal)) }
 export async function loadOrder(id: string): Promise<OrderDetail> { return parseDetail(await request(`/api/v1/orders/${encodeURIComponent(id)}`)) }
+export async function loadShipment(id: string): Promise<Shipment> {
+  const value = await request(`/api/v1/orders/${encodeURIComponent(id)}/shipment`)
+  if (typeof value !== 'object' || value === null || typeof (value as { id?: unknown }).id !== 'string') throw new OrderRequestError(502)
+  return value as Shipment
+}

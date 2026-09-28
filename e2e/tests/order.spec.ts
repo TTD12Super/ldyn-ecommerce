@@ -5,7 +5,7 @@ const order = {
   orderNumber: 'LDYN-20260924-0001',
   customerId: 'customer-1',
   customerEmail: 'customer@example.com',
-  status: 'CONFIRMED',
+  status: 'READY_TO_SHIP',
   total: { amount: 12500000, currency: 'VND' },
   createdAt: '2026-09-24T08:00:00Z',
   itemCount: 1,
@@ -36,6 +36,10 @@ test('customer can open order history and an order detail', async ({ page }) => 
       statusHistory: [{ id: 'history-1', fromStatus: null, toStatus: 'CONFIRMED', actorType: 'SYSTEM', actorId: null, reason: 'PAYMENT_COMPLETED', createdAt: order.createdAt }],
     }),
   }))
+  await page.route('**/api/v1/orders/order-1/shipment', route => route.fulfill({
+    contentType: 'application/json',
+    body: JSON.stringify({ id: 'shipment-1', orderId: 'order-1', provider: 'simulated', status: 'CREATED', trackingNumber: 'SPXVN123456', customerShippingFee: { amount: 0, currency: 'VND' }, updatedAt: order.createdAt, deliveredAt: null }),
+  }))
 
   await page.goto('/orders')
   await expect(page.getByRole('heading', { name: 'Đơn hàng của tôi' })).toBeVisible()
@@ -44,4 +48,5 @@ test('customer can open order history and an order detail', async ({ page }) => 
   await expect(page).toHaveURL('/orders/order-1')
   await expect(page.getByRole('heading', { name: 'Chi tiết đơn hàng' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Jade Ring' })).toBeVisible()
+  await expect(page.getByText('SPXVN123456')).toBeVisible()
 })

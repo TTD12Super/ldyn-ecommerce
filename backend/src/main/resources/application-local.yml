@@ -5,3 +5,5 @@ ldyn:
       directory: ${LDYN_AUTH_MAIL_DIRECTORY:${java.io.tmpdir}/ldyn-mailbox}
   payment:
     provider: ${LDYN_PAYMENT_PROVIDER:simulated}
+  shipping:
+    provider: ${LDYN_SHIPPING_PROVIDER:simulated}
