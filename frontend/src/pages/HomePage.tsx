@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { loadProducts, type ProductSummary } from '../features/catalog/api'
-import { formatVnd } from '../features/catalog/formatPrice'
+import { formatMoney, useDisplayCurrency } from '../features/catalog/currency'
 import { getProductFallbackImage, getProductTypeFallbackImage } from '../features/catalog/productImage'
 import { usePageTitle } from '../hooks/usePageTitle'
 
@@ -38,6 +38,7 @@ const getSampleImage = (index: number) => sampleImages[index % sampleImages.leng
 export function HomePage() {
   const { t, i18n } = useTranslation()
   const locale = i18n.resolvedLanguage === 'en' ? 'en' : 'vi'
+  const currency = useDisplayCurrency()
   const [heroIndex, setHeroIndex] = useState(0)
   const [isPlaying, setIsPlaying] = useState(true)
   const [progressCycle, setProgressCycle] = useState(0)
@@ -103,7 +104,7 @@ export function HomePage() {
 
       <Reveal className="home-section home-featured-section" aria-labelledby="home-featured-title">
         <div className="section-heading-row"><SectionIntro id="home-featured-title" eyebrow={t('homeFeaturedEyebrow')} title={t('homeFeaturedTitle')} copy={t('homeFeaturedCopy')} /><Link className="text-link" to="/products">{t('homeViewAll')} <span aria-hidden="true">→</span></Link></div>
-        {products.isPending ? <p role="status" className="home-data-note">{t('homeProductsLoading')}</p> : products.isError ? <p role="status" className="home-data-note">{t('homeProductsUnavailable')}</p> : featured.length === 0 ? <p role="status" className="home-data-note">{t('catalogEmptyDescription')}</p> : <div className="featured-grid reveal-stagger">{featured.slice(0, 4).map((product, index) => <FeaturedProduct key={product.id} product={product} locale={locale} lead={index === 0} fallbackImage={getSampleImage(index)} />)}</div>}
+        {products.isPending ? <p role="status" className="home-data-note">{t('homeProductsLoading')}</p> : products.isError ? <p role="status" className="home-data-note">{t('homeProductsUnavailable')}</p> : featured.length === 0 ? <p role="status" className="home-data-note">{t('catalogEmptyDescription')}</p> : <div className="featured-grid reveal-stagger">{featured.slice(0, 4).map((product, index) => <FeaturedProduct key={product.id} product={product} locale={locale} currency={currency} lead={index === 0} fallbackImage={getSampleImage(index)} />)}</div>}
       </Reveal>
 
       <Reveal className="home-section home-about-section" aria-labelledby="home-about-title">
@@ -162,9 +163,9 @@ function Reveal({ children, className = '', ...props }: HTMLAttributes<HTMLEleme
   return <section ref={ref} className={`reveal${visible ? ' is-visible' : ''}${className ? ` ${className}` : ''}`} {...props}>{children}</section>
 }
 
-function FeaturedProduct({ product, locale, lead, fallbackImage }: { product: ProductSummary; locale: 'vi' | 'en'; lead: boolean; fallbackImage: string }) {
+function FeaturedProduct({ product, locale, currency, lead, fallbackImage }: { product: ProductSummary; locale: 'vi' | 'en'; currency: 'VND' | 'USD'; lead: boolean; fallbackImage: string }) {
   const image = product.primaryMedia?.kind === 'IMAGE' ? product.primaryMedia.url : getProductFallbackImage(product, fallbackImage)
-  return <article className={`featured-product${lead ? ' featured-product-lead' : ''}`}><Link to={`/products/${product.slug}`} className="featured-product-link" aria-label={product.name}><span className="featured-product-media"><img src={image} alt={product.primaryMedia?.alt_text ?? product.name} loading={lead ? 'eager' : 'lazy'} sizes="(max-width: 720px) 100vw, 42vw" decoding="async" /></span><span className="featured-product-copy"><span className="product-sku">{product.sku}</span><strong>{product.name}</strong><span className="product-price">{formatVnd(product.price.amount, locale)}</span></span></Link></article>
+  return <article className={`featured-product${lead ? ' featured-product-lead' : ''}`}><Link to={`/products/${product.slug}`} className="featured-product-link" aria-label={product.name}><span className="featured-product-media"><img src={image} alt={product.primaryMedia?.alt_text ?? product.name} loading={lead ? 'eager' : 'lazy'} sizes="(max-width: 720px) 100vw, 42vw" decoding="async" /></span><span className="featured-product-copy"><span className="product-sku">{product.sku}</span><strong>{product.name}</strong><span className="product-price">{formatMoney(product.price.amount, locale, currency)}</span></span></Link></article>
 }
 
 function PauseIcon() {

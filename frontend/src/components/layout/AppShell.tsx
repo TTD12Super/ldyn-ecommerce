@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { LanguageSelector } from '../ui/LanguageSelector'
+import { CurrencySelector } from '../ui/CurrencySelector'
 import { formatVnd } from '../../features/catalog/formatPrice'
 import { loadCart, removeCartItem, ShoppingRequestError, type Cart } from '../../features/shopping/api'
 import { logout } from '../../features/auth/api'
@@ -82,6 +83,7 @@ export function AppShell() {
           </div>
         </div>
         <LanguageSelector />
+        <CurrencySelector />
         <div className="header-cart" ref={cartRef}>
           <Link className="cart-icon-button" to="/cart" aria-label={t('cartHeaderLabel', { count: cartCount })}
             aria-expanded={cartOpen} aria-haspopup="dialog" onClick={(event) => {

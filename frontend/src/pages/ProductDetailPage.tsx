@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { CatalogRequestError, loadProduct, type ProductMedia } from '../features/catalog/api'
-import { formatVnd } from '../features/catalog/formatPrice'
+import { formatMoney, useDisplayCurrency } from '../features/catalog/currency'
 import { GemologyDetails } from '../features/catalog/GemologyDetails'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { usePageDescription } from '../hooks/usePageDescription'
@@ -15,6 +15,7 @@ export function ProductDetailPage() {
   const { slug = '' } = useParams()
   const { t, i18n } = useTranslation()
   const locale = i18n.resolvedLanguage === 'en' ? 'en' : 'vi'
+  const currency = useDisplayCurrency()
   const product = useQuery({
     queryKey: ['catalog-product', slug, locale],
     queryFn: ({ signal }) => loadProduct(slug, locale, signal),
@@ -43,7 +44,7 @@ export function ProductDetailPage() {
           <header className="catalog-heading product-detail-heading">
             <p className="eyebrow"><span aria-hidden="true">✦</span> LDYN / 03</p>
             <h1 id="product-title">{data.name}</h1>
-            <p className="product-price">{formatVnd(data.price.amount, locale)}</p>
+            <p className="product-price">{formatMoney(data.price.amount, locale, currency)}</p>
             {data.availability && <div className="product-status"><p className={`availability availability-large availability-${data.availability.toLowerCase()}`}><span aria-hidden="true">●</span> {t(`availability_${data.availability}`)}</p>{data.availability !== 'AVAILABLE' && <p className="product-status-note">{t('shoppingUnavailable')}</p>}</div>}
             <p className="product-detail-note">{t('catalogDetailNote')}</p>
             <div className="detail-actions"><ShoppingActions product={data} /><div className="compare-action"><CompareButton product={data} /></div></div>

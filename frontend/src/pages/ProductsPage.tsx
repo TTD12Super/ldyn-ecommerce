@@ -9,6 +9,7 @@ import { usePageDescription } from '../hooks/usePageDescription'
 import { ShoppingActions } from '../features/shopping/ShoppingActions'
 import { CompareButton } from '../features/compare/CompareButton'
 import { getProductFallbackImage } from '../features/catalog/productImage'
+import { formatMoney, useDisplayCurrency } from '../features/catalog/currency'
 
 type Translate = (key: string, options?: Record<string, unknown>) => string
 type FilterToggle = (name: string, value: string) => void
@@ -32,6 +33,7 @@ export function ProductsPage() {
   const { t, i18n } = useTranslation()
   const translate: Translate = (key, options) => t(key as never, options as never) as unknown as string
   const locale = i18n.resolvedLanguage === 'en' ? 'en' : 'vi'
+  const currency = useDisplayCurrency()
   const [searchParams, setSearchParams] = useSearchParams()
   const [filtersOpen, setFiltersOpen] = useState(false)
   const requestedPage = Number(searchParams.get('page') ?? '0')
@@ -193,7 +195,7 @@ export function ProductsPage() {
             {products.data.items.length === 0 ? <div className="catalog-feedback empty-state"><h2>{t(activeCount > 0 ? 'catalogFilteredEmptyTitle' : page === 0 ? 'catalogEmptyTitle' : 'catalogEmptyPageTitle')}</h2><p>{t(activeCount > 0 ? 'catalogFilteredEmptyDescription' : page === 0 ? 'catalogEmptyDescription' : 'catalogEmptyPageDescription')}</p>{activeCount > 0 && <button type="button" className="catalog-button" onClick={clearFilters}>{t('catalogClearFilters')}</button>}</div>
               : <ul className="product-grid" aria-label={t('catalogTitle')}>{products.data.items.map((product) => <li key={product.id} className="product-card"><Link className="product-card-link" to={`/products/${product.slug}`} aria-label={product.name}>
                 <div className="product-art">{product.primaryMedia?.kind === 'IMAGE' ? <img src={product.primaryMedia.url} alt={product.primaryMedia.alt_text ?? product.name} loading="lazy" sizes="(max-width: 480px) 50vw, (max-width: 900px) 33vw, 260px" decoding="async" /> : getProductFallbackImage(product) ? <img src={getProductFallbackImage(product)} alt={product.name} loading="lazy" sizes="(max-width: 480px) 50vw, (max-width: 900px) 33vw, 260px" decoding="async" /> : <div className="product-art-fallback"><span className="product-art-wordmark" aria-hidden="true">LDYN</span><span>{t('catalogNoMedia')}</span></div>}</div>
-                <div className="product-card-body"><div className="product-card-meta"><p className="product-sku">{product.sku}</p>{product.availability && <span className={`availability availability-${product.availability.toLowerCase()}`}>{product.availability === 'UNAVAILABLE' ? t('availability_UNAVAILABLE_SHORT') : t(`availability_${product.availability}`)}</span>}</div><h2>{product.name}</h2><p className="product-price">{formatVnd(product.price.amount, locale)}</p></div>
+                <div className="product-card-body"><div className="product-card-meta"><p className="product-sku">{product.sku}</p>{product.availability && <span className={`availability availability-${product.availability.toLowerCase()}`}>{product.availability === 'UNAVAILABLE' ? t('availability_UNAVAILABLE_SHORT') : t(`availability_${product.availability}`)}</span>}</div><h2>{product.name}</h2><p className="product-price">{formatMoney(product.price.amount, locale, currency)}</p></div>
               </Link><div className="card-actions"><ShoppingActions product={product} /><CompareButton product={product} /></div></li>)}</ul>}
             {(products.data.totalPages > 1 || page > 0) && <nav className="catalog-pagination" aria-label={t('catalogPagination')}><button className="catalog-button" disabled={page === 0} onClick={() => update('page', String(page - 1))}>{t('catalogPrevious')}</button><p aria-live="polite">{t('catalogPageNumber', { page: page + 1 })}</p><button className="catalog-button" disabled={page + 1 >= products.data.totalPages} onClick={() => update('page', String(page + 1))}>{t('catalogNext')}</button></nav>}
           </>}

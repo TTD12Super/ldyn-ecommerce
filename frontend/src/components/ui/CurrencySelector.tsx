@@ -1,0 +1,3 @@
+import { useTranslation } from 'react-i18next'
+import { setDisplayCurrency, useDisplayCurrency, type DisplayCurrency } from '../../features/catalog/currency'
+export function CurrencySelector() { const { i18n } = useTranslation(); const currency = useDisplayCurrency(); return <label className="language-selector"><span className="visually-hidden">{i18n.resolvedLanguage === 'en' ? 'Display currency' : 'Đơn vị hiển thị'}</span><select aria-label={i18n.resolvedLanguage === 'en' ? 'Display currency' : 'Đơn vị hiển thị'} value={currency} onChange={e => setDisplayCurrency(e.currentTarget.value as DisplayCurrency)}><option value="VND">VND</option><option value="USD">USD ≈</option></select></label> }
