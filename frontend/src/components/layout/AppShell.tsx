@@ -63,6 +63,7 @@ export function AppShell() {
           <nav id="primary-navigation" aria-label={t('navigationLabel')}>
             <NavLink className="nav-link" to="/" end onClick={() => setMenuOpen(false)}>{t('homeLink')}</NavLink>
             <NavLink className="nav-link" to="/products" onClick={() => setMenuOpen(false)}>{t('catalogTitle')}</NavLink>
+            <NavLink className="nav-link" to="/knowledge" onClick={() => setMenuOpen(false)}>{language === 'en' ? 'Knowledge' : 'Kiến thức'}</NavLink>
             <NavLink className="nav-link nav-link-utility" to="/wishlist" onClick={() => setMenuOpen(false)}>{t('wishlistTitle')}</NavLink>
             <NavLink className="nav-link nav-link-utility" to="/compare" onClick={() => setMenuOpen(false)}>{t('compareTitle')}</NavLink>
           </nav>

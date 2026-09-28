@@ -17,6 +17,8 @@ import { VerifyEmailPage } from '../../pages/VerifyEmailPage'
 import { PaymentReturnPage } from '../../pages/PaymentReturnPage'
 import { OrderHistoryPage } from '../../pages/OrderHistoryPage'
 import { OrderDetailPage } from '../../pages/OrderDetailPage'
+import { KnowledgePage } from '../../pages/KnowledgePage'
+import { KnowledgeArticlePage } from '../../pages/KnowledgeArticlePage'
 import { RequireAuth } from '../../features/auth/RequireAuth'
 
 export function AppRoutes() {
@@ -27,6 +29,8 @@ export function AppRoutes() {
         <Route path="admin" element={<AdminPage />} />
         <Route path="products" element={<ProductsPage />} />
         <Route path="products/:slug" element={<ProductDetailPage />} />
+        <Route path="knowledge" element={<KnowledgePage />} />
+        <Route path="knowledge/:slug" element={<KnowledgeArticlePage />} />
         <Route path="cart" element={<CartPage />} />
         <Route path="wishlist" element={<WishlistPage />} />
         <Route path="compare" element={<ComparePage />} />
