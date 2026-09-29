@@ -90,6 +90,7 @@ test('opens the responsive home shell and switches between Vietnamese and Englis
 });
 
 test('handles a direct unknown URL and returns home through the router', async ({ page }) => {
+  await page.route('**/api/v1/users/me', route => route.fulfill({ status: 401, contentType: 'application/json', body: '{}' }))
   await page.goto('/this-page-does-not-exist');
 
   await expect(
@@ -109,6 +110,7 @@ test('handles a direct unknown URL and returns home through the router', async (
 });
 
 test('offers a keyboard skip link that focuses the main content', async ({ page }) => {
+  await page.route('**/api/v1/users/me', route => route.fulfill({ status: 401, contentType: 'application/json', body: '{}' }))
   await page.goto('/');
   await page.keyboard.press('Tab');
 

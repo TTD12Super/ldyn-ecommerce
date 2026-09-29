@@ -27,7 +27,7 @@ class GemologyPersistenceIT extends CatalogPostgresSupport {
             jdbc.update("INSERT INTO " + schema + ".products(id,sku,slug,status,selling_price_vnd) VALUES(?,'UPGRADE','upgrade','PUBLISHED',12500000)", id);
             jdbc.update("INSERT INTO " + schema + ".product_translations(product_id,locale,name) VALUES(?,'vi','Tên sản phẩm')", id);
             var upgrade = Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load();
-            assertThat(upgrade.migrate().migrationsExecuted).isEqualTo(15);
+            assertThat(upgrade.migrate().migrationsExecuted).isEqualTo(16);
             assertThat(upgrade.migrate().migrationsExecuted).isZero();
             assertThat(upgrade.validateWithResult().validationSuccessful).isTrue();
             assertThat(jdbc.queryForObject("SELECT status FROM " + schema + ".products WHERE id=?", String.class, id)).isEqualTo("PUBLISHED");
