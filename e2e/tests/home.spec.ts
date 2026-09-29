@@ -7,7 +7,7 @@ const test = base.extend<{ browserDiagnostics: void }>({
       const unexpectedRequests: string[] = [];
 
       await page.route('**/api/v1/users/me**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'e2e-user', email: 'e2e@example.com', emailVerified: true, createdAt: '2026-01-01T00:00:00Z' }) }))
-      await page.route('**/api/v1/admin/me**', route => route.fulfill({ status: 403, contentType: 'application/json', body: '{}' }))
+      await page.route('**/api/v1/admin/me**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'e2e-user', email: 'e2e@example.com', roles: [] }) }))
       await page.route('**/api/v1/products**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], page: 0, size: 8, totalItems: 0 }) }))
       await page.route('**/api/v1/auth/csrf**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ headerName: 'X-CSRF-TOKEN', token: 'csrf-token-123456789' }) }))
       await page.route('**/api/v1/behavior/events**', route => route.fulfill({ status: 204 }))
