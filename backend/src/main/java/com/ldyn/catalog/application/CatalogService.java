@@ -3,6 +3,7 @@ package com.ldyn.catalog.application;
 import com.ldyn.catalog.domain.*;
 import com.ldyn.catalog.infrastructure.CatalogRepository;
 import com.ldyn.catalog.infrastructure.CatalogRepository.*;
+import com.ldyn.audit.infrastructure.AdminAuditRepository;
 import java.time.Clock;
 import java.util.List;
 import java.util.Locale;
@@ -18,8 +19,11 @@ public class CatalogService {
     public record PublicProduct(LocalizedProduct product, List<LocalizedTaxonomy> categories, List<LocalizedTaxonomy> collections) { }
     public record AdminTaxonomy(TaxonomyRow taxonomy, List<TaxonomyTranslation> translations) { }
     private final CatalogRepository repository;
+    private final AdminAuditRepository audit;
     private final Clock clock;
-    public CatalogService(CatalogRepository repository, Clock clock) { this.repository = repository; this.clock = clock; }
+    public CatalogService(CatalogRepository repository, AdminAuditRepository audit, Clock clock) {
+        this.repository = repository; this.audit = audit; this.clock = clock;
+    }
 
     /** Product-owned modules join this lock so edits and publication are serialized. */
     @Transactional
@@ -32,33 +36,59 @@ public class CatalogService {
 
     @Transactional
     public AdminProduct createProduct(ProductInput input) {
+        return createProduct(input, null, null);
+    }
+    @Transactional
+    public AdminProduct createProduct(ProductInput input, UUID actor, String requestId) {
         requireReferences(input);
-        return write(() -> adminProduct(repository.createProduct(input, clock.instant())));
+        return write(() -> {
+            var result = adminProduct(repository.createProduct(input, clock.instant()));
+            recordAudit(actor, "PRODUCT_CREATED", "PRODUCT", result.product().id(), requestId);
+            return result;
+        });
     }
     @Transactional
     public AdminProduct updateProduct(UUID id, ProductInput input) {
+        return updateProduct(id, input, null, null);
+    }
+    @Transactional
+    public AdminProduct updateProduct(UUID id, ProductInput input, UUID actor, String requestId) {
         ProductRow current = requiredProduct(id, true);
         current.status().requireEditable();
         immutableSlug(current.slug(), input.slug());
         requireReferences(input);
         return write(() -> {
             repository.updateProduct(id, input, clock.instant());
-            return adminProduct(id);
+            var result = adminProduct(id);
+            recordAudit(actor, "PRODUCT_UPDATED", "PRODUCT", id, requestId);
+            return result;
         });
     }
     @Transactional
     public AdminProduct publish(UUID id) {
+        return publish(id, null, null);
+    }
+    @Transactional
+    public AdminProduct publish(UUID id, UUID actor, String requestId) {
         ProductRow current = requiredProduct(id, true);
         ProductStatus next = current.status().publish();
         CatalogRules.requirePublishable(repository.productContent(List.of(id)).get(id).translations());
         repository.changeStatus(id, next, clock.instant());
-        return adminProduct(id);
+        var result = adminProduct(id);
+        recordAudit(actor, "PRODUCT_PUBLISHED", "PRODUCT", id, requestId);
+        return result;
     }
     @Transactional
     public AdminProduct archive(UUID id) {
+        return archive(id, null, null);
+    }
+    @Transactional
+    public AdminProduct archive(UUID id, UUID actor, String requestId) {
         ProductRow current = requiredProduct(id, true);
         repository.changeStatus(id, current.status().archive(), clock.instant());
-        return adminProduct(id);
+        var result = adminProduct(id);
+        recordAudit(actor, "PRODUCT_ARCHIVED", "PRODUCT", id, requestId);
+        return result;
     }
     @Transactional(readOnly = true)
     public AdminProduct adminProduct(UUID id) {
@@ -149,5 +179,9 @@ public class CatalogService {
             else code = "CATALOG_CONFLICT";
             throw new CatalogFailure(409, code, "Catalog identity conflicts with existing data");
         }
+    }
+
+    private void recordAudit(UUID actor, String action, String type, UUID id, String requestId) {
+        if (actor != null) audit.record(actor, action, type, id, "{}", requestId, clock.instant());
     }
 }
