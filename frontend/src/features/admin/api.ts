@@ -22,3 +22,6 @@ export function loadAdminShipment(id: string) { return json<{ status: string; tr
 export function createProduct(input: unknown) { return mutate<AdminProduct>('/api/v1/admin/products', input) }
 export function publishProduct(id: string) { return mutate<AdminProduct>(`/api/v1/admin/products/${encodeURIComponent(id)}/publish`) }
 export function transitionOrder(id: string, status: string) { return mutate<AdminOrderDetail>(`/api/v1/admin/orders/${encodeURIComponent(id)}/status`, { status }) }
+
+export type FinanceSummary = { revenue: number; costs: number; grossProfit: number; netProfit: number; margin: number; paidOrders: number; averageOrderValue: number }
+export function loadFinanceSummary(signal?: AbortSignal) { return json<FinanceSummary>('/api/v1/finance/summary', signal ? { signal } : undefined) }

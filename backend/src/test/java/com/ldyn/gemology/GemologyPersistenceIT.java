@@ -35,7 +35,7 @@ class GemologyPersistenceIT extends CatalogPostgresSupport {
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".gemological_profiles", Integer.class)).isZero();
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".jewelry_attributes", Integer.class)).isZero();
         } finally { jdbc.execute("DROP SCHEMA " + schema + " CASCADE"); }
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("19");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("20");
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
     }
     @Test void persistsExactDecimalsJsonbAndStableCreationTimeWhenReplacingAndClearing() throws Exception {

@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { formatVnd } from '../features/catalog/formatPrice'
-import { createProduct, loadAdminOrder, loadAdminOrders, loadAdminProducts, loadAdminShipment, publishProduct, type AdminOrder, type AdminProduct } from '../features/admin/api'
+import { createProduct, loadAdminOrder, loadAdminOrders, loadAdminProducts, loadAdminShipment, loadFinanceSummary, publishProduct, type AdminOrder, type AdminProduct } from '../features/admin/api'
 
 type AdminIdentity = { id: string; email: string; roles: string[] }
 class AdminAccessError extends Error { readonly status: number; constructor(status: number) { super('Admin access failed'); this.status = status } }
@@ -25,6 +25,7 @@ export function AdminPage() {
   const identity = useQuery({ queryKey: ['admin-identity'], queryFn: ({ signal }) => loadAdmin(signal), retry: false, gcTime: 0 })
   const products = useQuery({ queryKey: ['admin-products'], queryFn: ({ signal }) => loadAdminProducts(signal), enabled: identity.isSuccess })
   const orders = useQuery({ queryKey: ['admin-orders'], queryFn: ({ signal }) => loadAdminOrders(signal), enabled: identity.isSuccess })
+  const finance = useQuery({ queryKey: ['finance-summary'], queryFn: ({ signal }) => loadFinanceSummary(signal), enabled: identity.isSuccess })
   const [form, setForm] = useState(blank); const [notice, setNotice] = useState(''); const [selectedOrder, setSelectedOrder] = useState<string>()
   const draft = useMutation({ mutationFn: () => createProduct({ sku: form.sku.trim(), slug: form.slug.trim(), sellingPriceVnd: Number(form.price), translations: [{ locale: 'vi', name: form.vi.trim(), description: form.vi.trim() }, { locale: 'en', name: form.en.trim(), description: form.en.trim() }], categoryIds: [], collectionIds: [] }), onSuccess: () => { setForm(blank); setNotice(t('adminProductCreated')); void client.invalidateQueries({ queryKey: ['admin-products'] }) } })
   const publish = useMutation({ mutationFn: (id: string) => publishProduct(id), onSuccess: () => void client.invalidateQueries({ queryKey: ['admin-products'] }) })
@@ -46,6 +47,7 @@ export function AdminPage() {
         </form>
         <div className="admin-list">{products.isPending && <p role="status">{t('adminLoading')}</p>}{!products.isPending && !items.length && <p>{t('adminNoItems')}</p>}{items.map((product: AdminProduct) => <article className="admin-list__row" key={product.id}><div><strong>{product.translations.find(value => value.locale === 'vi')?.name ?? product.slug}</strong><small>{product.sku} · {money(product.sellingPriceVnd)}</small></div><div><span className={`admin-status admin-status--${product.status.toLowerCase()}`}>{product.status === 'PUBLISHED' ? t('adminPublished') : t('adminDraft')}</span>{product.status === 'DRAFT' && <button className="button button--small" disabled={publish.isPending} onClick={() => publish.mutate(product.id)}>{t('adminPublish')}</button>}</div></article>)}</div>
       </section>
+      <section className="admin-panel admin-panel--finance" aria-labelledby="admin-finance-title"><div className="admin-panel__heading"><h2 id="admin-finance-title">Finance</h2><span>VND</span></div>{finance.isPending && <p role="status">{t('adminLoading')}</p>}{finance.data && <div className="admin-finance-grid"><div><small>Revenue</small><strong>{money(finance.data.revenue)}</strong></div><div><small>Costs</small><strong>{money(finance.data.costs)}</strong></div><div><small>Net profit</small><strong>{money(finance.data.netProfit)}</strong></div><div><small>Margin</small><strong>{finance.data.margin.toFixed(2)}%</strong></div><div><small>Paid orders</small><strong>{finance.data.paidOrders}</strong></div><div><small>Average order</small><strong>{money(finance.data.averageOrderValue)}</strong></div></div>}{finance.isError && <p role="alert">Finance data unavailable</p>}</section>
       <section className="admin-panel" aria-labelledby="admin-orders-title"><div className="admin-panel__heading"><h2 id="admin-orders-title">{t('adminOrders')}</h2><span>{orderItems.length}</span></div><div className="admin-list">{orders.isPending && <p role="status">{t('adminLoading')}</p>}{!orders.isPending && !orderItems.length && <p>{t('adminNoItems')}</p>}{orderItems.map((order: AdminOrder) => <article className="admin-list__row" key={order.id}><button className="admin-list__link" onClick={() => setSelectedOrder(order.id)}><strong>{order.orderNumber}</strong><small>{order.customerEmail} · {money(order.total.amount)}</small></button><span className="admin-status">{order.status}</span></article>)}</div></section>
     </div>
     {selectedOrder && <AdminOrderPanel id={selectedOrder} onClose={() => setSelectedOrder(undefined)} />}
