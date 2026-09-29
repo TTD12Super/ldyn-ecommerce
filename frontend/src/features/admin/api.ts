@@ -25,3 +25,6 @@ export function transitionOrder(id: string, status: string) { return mutate<Admi
 
 export type FinanceSummary = { revenue: number; costs: number; grossProfit: number; netProfit: number; margin: number; paidOrders: number; averageOrderValue: number }
 export function loadFinanceSummary(signal?: AbortSignal) { return json<FinanceSummary>('/api/v1/finance/summary', signal ? { signal } : undefined) }
+
+export type AdminAuditEvent = { id: string; actorUserId: string | null; action: string; resourceType: string; resourceId: string | null; details: string; requestId: string; occurredAt: string }
+export function loadAdminAudit(signal?: AbortSignal) { return json<AdminAuditEvent[]>('/api/v1/admin/audit-events?limit=50', signal ? { signal } : undefined) }
