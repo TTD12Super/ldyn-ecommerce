@@ -24,7 +24,8 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; overflow-x: clip; }
+body { overflow-x: clip; }
 body { margin: 0; min-width: 320px; background: var(--surface); font-size: 1.03rem; }
 body, button, input, select { font-family: inherit; }
 a { color: inherit; text-underline-offset: 0.28em; }
@@ -1115,3 +1116,11 @@ body { font-size: 1.03rem; }
 .admin-audit-row { display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:1rem; padding:.7rem 0; border-bottom:1px solid var(--color-line,#d9ded8); font-size:.85rem; }
 .admin-audit-row span,.admin-audit-row time { color:var(--color-muted,#65756d); }
 @media (max-width: 800px) { .admin-audit-row { grid-template-columns:1fr; gap:.2rem; } }
+@media (max-width: 1300px) and (min-width: 901px) {
+  .site-header { gap: .5rem; padding-inline: 1.25rem; }
+  .header-controls { gap: .5rem; }
+  .header-controls nav { gap: .55rem; }
+  .language-selector select { min-width: 48px; padding-inline: .25rem; }
+  .currency-selector select { min-width: 48px; padding-inline: .25rem; }
+  .home-category-section { min-width: 0; overflow: hidden; }
+}
