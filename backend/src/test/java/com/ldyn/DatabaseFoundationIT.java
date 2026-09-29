@@ -63,7 +63,7 @@ class DatabaseFoundationIT {
                 "SELECT table_name FROM information_schema.tables "
                         + "WHERE table_schema = 'public' ORDER BY table_name",
                 String.class);
-        assertThat(tables).containsExactly("auth_challenges", "auth_sessions", "behavior_events", "cart_items", "carts", "categories", "category_translations",
+        assertThat(tables).containsExactly("admin_audit_events", "auth_challenges", "auth_sessions", "behavior_events", "cart_items", "carts", "categories", "category_translations",
                 "certificate_attachments", "checkout_address_snapshots", "checkout_items", "checkouts", "collection_translations", "collections", "customer_addresses", "external_identities", "flyway_schema_history",
                 "gemological_profiles", "inventory_items", "inventory_reservations", "jewelry_attributes", "knowledge_article_translations", "knowledge_articles", "notifications", "order_address_snapshots", "order_items", "order_status_history", "orders", "outbox_events", "payment_intents", "payment_webhook_receipts", "product_answers", "product_categories", "product_certificates",
                 "product_collections", "product_discovery_attributes", "product_discovery_profiles", "product_media", "product_media_translations", "product_questions", "product_reviews", "product_translations", "products",
@@ -71,7 +71,7 @@ class DatabaseFoundationIT {
 
         List<Map<String, Object>> history = jdbc.queryForList(
                 "SELECT version, description, success FROM flyway_schema_history ORDER BY installed_rank");
-        assertThat(history).hasSize(18);
+        assertThat(history).hasSize(19);
         assertThat(history.getFirst()).satisfies(row -> {
             assertThat(row.get("version").toString()).isEqualTo("1");
             assertThat(row.get("description")).isEqualTo("initial identity");

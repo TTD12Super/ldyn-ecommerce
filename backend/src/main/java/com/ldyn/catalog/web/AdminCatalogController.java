@@ -9,6 +9,9 @@ import com.ldyn.catalog.web.dto.AdminTaxonomyResponse;
 import com.ldyn.catalog.web.dto.PageResponse;
 import com.ldyn.catalog.web.dto.ProductRequest;
 import com.ldyn.catalog.web.dto.TaxonomyRequest;
+import com.ldyn.common.web.RequestIdFilter;
+import com.ldyn.identity.domain.CustomerPrincipal;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 
 @RestController
 @RequestMapping("/api/v1/admin")
@@ -30,8 +34,8 @@ public class AdminCatalogController {
 
     @PostMapping("/products")
     @ResponseStatus(HttpStatus.CREATED)
-    public AdminProductResponse createProduct(@RequestBody ProductRequest request) {
-        return AdminProductResponse.from(service.createProduct(toProduct(request)));
+    public AdminProductResponse createProduct(@RequestBody ProductRequest request, @AuthenticationPrincipal CustomerPrincipal actor, HttpServletRequest http) {
+        return AdminProductResponse.from(service.createProduct(toProduct(request), actor.userId(), RequestIdFilter.getRequestId(http)));
     }
 
     @GetMapping("/products")
@@ -48,18 +52,18 @@ public class AdminCatalogController {
     }
 
     @PutMapping("/products/{id}")
-    public AdminProductResponse updateProduct(@PathVariable UUID id, @RequestBody ProductRequest request) {
-        return AdminProductResponse.from(service.updateProduct(id, toProduct(request)));
+    public AdminProductResponse updateProduct(@PathVariable UUID id, @RequestBody ProductRequest request, @AuthenticationPrincipal CustomerPrincipal actor, HttpServletRequest http) {
+        return AdminProductResponse.from(service.updateProduct(id, toProduct(request), actor.userId(), RequestIdFilter.getRequestId(http)));
     }
 
     @PostMapping("/products/{id}/publish")
-    public AdminProductResponse publish(@PathVariable UUID id) {
-        return AdminProductResponse.from(service.publish(id));
+    public AdminProductResponse publish(@PathVariable UUID id, @AuthenticationPrincipal CustomerPrincipal actor, HttpServletRequest http) {
+        return AdminProductResponse.from(service.publish(id, actor.userId(), RequestIdFilter.getRequestId(http)));
     }
 
     @PostMapping("/products/{id}/archive")
-    public AdminProductResponse archive(@PathVariable UUID id) {
-        return AdminProductResponse.from(service.archive(id));
+    public AdminProductResponse archive(@PathVariable UUID id, @AuthenticationPrincipal CustomerPrincipal actor, HttpServletRequest http) {
+        return AdminProductResponse.from(service.archive(id, actor.userId(), RequestIdFilter.getRequestId(http)));
     }
 
     @PostMapping("/categories")

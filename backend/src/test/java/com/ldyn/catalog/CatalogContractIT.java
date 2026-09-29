@@ -14,6 +14,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
 class CatalogContractIT extends CatalogPostgresSupport {
+    @Test void highRiskCatalogChangesCreateAdminAuditEvents() throws Exception {
+        var admin = admin();
+        var draft = createProduct(admin, product("AUDIT", "audit-product"));
+        publish(admin, draft);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM admin_audit_events WHERE resource_type='PRODUCT'", Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT action FROM admin_audit_events WHERE action='PRODUCT_PUBLISHED'", String.class)).isEqualTo("PRODUCT_PUBLISHED");
+    }
+
     @Test void adminCreatesUpdatesPublishesAndArchivesWhilePublicVisibilityStaysRestricted() throws Exception {
         var admin = admin();
         var guest = browser();
