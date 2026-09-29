@@ -23,6 +23,13 @@ export function AppShell() {
   const navigate = useNavigate()
   const location = useLocation()
   const current = useCurrentUser()
+  const adminAccess = useQuery({
+    queryKey: ['admin-identity'],
+    queryFn: ({ signal }) => checkAdminAccess(signal),
+    enabled: Boolean(current.data && (accountOpen || menuOpen)),
+    retry: false,
+    staleTime: 60_000,
+  })
   const logoutMutation = useMutation({ mutationFn: logout, onSuccess: () => { clearCustomerQueries(client); setMenuOpen(false); setCartOpen(false); setAccountOpen(false); void navigate('/') } })
   const cart = useQuery({ queryKey: ['cart', locale], queryFn: ({ signal }) => loadCart(locale, signal), enabled: cartOpen, retry: false, staleTime: 30_000 })
   const remove = useMutation({ mutationFn: removeCartItem, onSuccess: () => client.invalidateQueries({ queryKey: ['cart', locale] }) })
@@ -76,12 +83,12 @@ export function AppShell() {
               <UserIcon /><span>{t('accountLabel')}</span><ChevronIcon open={accountOpen} />
             </button>
             {accountOpen && <div className="account-menu" id="account-menu" role="menu">
-              {current.data ? <><span className="account-menu-email" role="presentation">{current.data.email}</span><Link className="account-menu-item" role="menuitem" to="/orders" onClick={() => setAccountOpen(false)}>{t('accountOrders')}</Link><button className="account-menu-item" type="button" role="menuitem" onClick={() => logoutMutation.mutate()} disabled={logoutMutation.isPending}>{logoutMutation.isPending ? t('authSigningOut') : t('authLogout')}</button></>
+              {current.data ? <><span className="account-menu-email" role="presentation">{current.data.email}</span>{adminAccess.data && <Link className="account-menu-item" role="menuitem" to="/admin" onClick={() => setAccountOpen(false)}>{t('adminNav')}</Link>}<Link className="account-menu-item" role="menuitem" to="/orders" onClick={() => setAccountOpen(false)}>{t('accountOrders')}</Link><button className="account-menu-item" type="button" role="menuitem" onClick={() => logoutMutation.mutate()} disabled={logoutMutation.isPending}>{logoutMutation.isPending ? t('authSigningOut') : t('authLogout')}</button></>
                 : <><Link className="account-menu-item" role="menuitem" to="/login" onClick={() => setAccountOpen(false)}>{t('authLoginAction')}</Link><Link className="account-menu-item" role="menuitem" to="/register" onClick={() => setAccountOpen(false)}>{t('authRegisterAction')}</Link><Link className="account-menu-item account-menu-muted" role="menuitem" to="/forgot-password" onClick={() => setAccountOpen(false)}>{t('authForgotPassword')}</Link></>}
             </div>}
           </div>
           <div className="mobile-account-links">
-            {current.data ? <><span className="mobile-account-email">{current.data.email}</span><Link to="/orders" onClick={() => setMenuOpen(false)}>{t('accountOrders')}</Link><button className="account-action" type="button" onClick={() => logoutMutation.mutate()} disabled={logoutMutation.isPending}>{logoutMutation.isPending ? t('authSigningOut') : t('authLogout')}</button></>
+            {current.data ? <><span className="mobile-account-email">{current.data.email}</span>{adminAccess.data && <Link to="/admin" onClick={() => setMenuOpen(false)}>{t('adminNav')}</Link>}<Link to="/orders" onClick={() => setMenuOpen(false)}>{t('accountOrders')}</Link><button className="account-action" type="button" onClick={() => logoutMutation.mutate()} disabled={logoutMutation.isPending}>{logoutMutation.isPending ? t('authSigningOut') : t('authLogout')}</button></>
               : <><Link to="/login" onClick={() => setMenuOpen(false)}>{t('authLoginAction')}</Link><Link to="/register" onClick={() => setMenuOpen(false)}>{t('authRegisterAction')}</Link><Link to="/forgot-password" onClick={() => setMenuOpen(false)}>{t('authForgotPassword')}</Link></>}
           </div>
         </div>
@@ -115,6 +122,14 @@ export function AppShell() {
       </footer>
     </div>
   )
+}
+
+async function checkAdminAccess(signal: AbortSignal): Promise<boolean> {
+  const response = await fetch('/api/v1/admin/me', { credentials: 'include', cache: 'no-store', signal })
+  if (!response.ok) return false
+  const data: unknown = await response.json()
+  return typeof data === 'object' && data !== null && 'roles' in data
+    && Array.isArray(data.roles) && data.roles.includes('ADMIN')
 }
 
 function Icon({ children }: { children: ReactNode }) {
