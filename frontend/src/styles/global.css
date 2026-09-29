@@ -1106,3 +1106,9 @@ body { font-size: 1.03rem; }
   .home-hero-copy > *, .parallax-image, .reveal.is-visible .parallax-image { opacity: 1; transform: none; clip-path: none; transition: none; }
   .account-menu, .auth-panel, .auth-visual img { animation: none; }
 }
+.admin-panel--finance { grid-column: 1 / -1; }
+.admin-finance-grid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:1rem; }
+.admin-finance-grid div { padding:1rem; border:1px solid var(--color-line,#d9ded8); background:rgba(255,255,255,.45); }
+.admin-finance-grid small { display:block; color:var(--color-muted,#65756d); }
+.admin-finance-grid strong { display:block; margin-top:.35rem; font-size:1.1rem; }
+@media (max-width: 800px) { .admin-finance-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }

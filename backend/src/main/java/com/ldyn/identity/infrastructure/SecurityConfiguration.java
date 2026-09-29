@@ -95,6 +95,7 @@ public class SecurityConfiguration {
                         .requestMatchers("/api/v1/orders/**").authenticated()
                         .requestMatchers("/api/v1/products/*/reviews", "/api/v1/products/*/questions").authenticated()
                         .requestMatchers("/api/v1/payments/**").authenticated()
+                        .requestMatchers("/api/v1/finance/**").hasAnyRole("ADMIN", "FINANCE")
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().denyAll())
                 .exceptionHandling(exceptions -> exceptions
