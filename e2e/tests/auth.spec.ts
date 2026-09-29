@@ -23,7 +23,7 @@ test.describe('customer authentication UI', () => {
       await expect(page.locator('header').getByRole('link', { name: 'Tạo tài khoản' })).toBeVisible()
     }
     await page.getByLabel('Email').fill(customer.email)
-    await page.getByLabel('Mật khẩu').fill('Secure!123')
+    await page.getByRole('textbox', { name: /Mật khẩu/ }).fill('Secure!123')
     await page.getByRole('button', { name: 'Đăng nhập' }).click()
 
     await expect(page).toHaveURL(/\/checkout$/)

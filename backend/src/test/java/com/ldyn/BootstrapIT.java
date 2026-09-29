@@ -58,7 +58,7 @@ class BootstrapIT extends com.ldyn.support.PostgresBootstrapSupport {
                     "gemological_profiles", "jewelry_attributes", "product_discovery_profiles", "product_discovery_attributes", "product_certificates", "stored_objects",
                     "product_media", "product_media_translations", "certificate_attachments", "inventory_items", "inventory_reservations", "carts", "cart_items", "wishlists",
                     "customer_addresses", "checkouts", "checkout_items", "checkout_address_snapshots", "payment_intents", "payment_webhook_receipts", "outbox_events",
-                    "notifications", "orders", "order_items", "order_address_snapshots", "order_status_history", "product_answers", "product_questions", "product_reviews", "shipments", "knowledge_articles", "knowledge_article_translations", "behavior_events");
+                    "notifications", "order_costs", "orders", "order_items", "order_address_snapshots", "order_status_history", "product_answers", "product_questions", "product_reviews", "shipments", "knowledge_articles", "knowledge_article_translations", "behavior_events");
         }
     }
 
@@ -67,7 +67,7 @@ class BootstrapIT extends com.ldyn.support.PostgresBootstrapSupport {
         assertThat(context.getBeansOfType(UserDetailsService.class)).isEmpty();
         assertThat(environment.getProperty("spring.sql.init.mode")).isEqualTo("never");
         assertThat(environment.getProperty("spring.jpa.open-in-view", Boolean.class)).isFalse();
-        assertThat(context.getBean(RequestMappingHandlerMapping.class).getHandlerMethods().keySet())
+        assertThat(context.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class).getHandlerMethods().keySet())
                 .allSatisfy(mapping -> assertThat(mapping.getPatternValues())
                         .noneMatch(pattern -> pattern.startsWith("/__test/")));
     }

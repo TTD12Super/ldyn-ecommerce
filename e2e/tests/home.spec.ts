@@ -6,6 +6,11 @@ const test = base.extend<{ browserDiagnostics: void }>({
       const errors: string[] = [];
       const unexpectedRequests: string[] = [];
 
+      await page.route('**/api/v1/users/me**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'e2e-user', email: 'e2e@example.com', emailVerified: true, createdAt: '2026-01-01T00:00:00Z' }) }))
+      await page.route('**/api/v1/products**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], page: 0, size: 8, totalItems: 0 }) }))
+      await page.route('**/api/v1/auth/csrf**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ headerName: 'X-CSRF-TOKEN', token: 'csrf-token-123456789' }) }))
+      await page.route('**/api/v1/behavior/events**', route => route.fulfill({ status: 204 }))
+
       page.on('pageerror', (error) => errors.push(error.message));
       page.on('console', (message) => {
         if (message.type() === 'error') errors.push(message.text());
@@ -13,7 +18,8 @@ const test = base.extend<{ browserDiagnostics: void }>({
       page.on('request', (request) => {
         const isApiRequest = ['fetch', 'xhr'].includes(request.resourceType());
         const isExternalRequest = new URL(request.url()).origin !== baseURL;
-        if (isApiRequest || isExternalRequest) {
+        const isExpectedMock = request.url().includes('/api/v1/users/me') || request.url().includes('/api/v1/products') || request.url().includes('/api/v1/auth/csrf') || request.url().includes('/api/v1/behavior/events');
+        if ((isApiRequest && !isExpectedMock) || isExternalRequest) {
           unexpectedRequests.push(request.url());
         }
       });
@@ -47,6 +53,7 @@ test('opens the responsive home shell and switches between Vietnamese and Englis
   await expect(page.getByRole('main')).toBeVisible();
   await expect(page.getByRole('contentinfo')).toBeVisible();
   await expect(page.getByRole('link', { name: 'LDYN', exact: true })).toBeVisible();
+  if (testInfo.project.name === 'chromium-mobile') await page.getByRole('button', { name: 'Mở hoặc đóng điều hướng' }).click();
   await expect(page.getByRole('link', { name: 'Trang chủ', exact: true })).toHaveAttribute(
     'aria-current',
     'page',
