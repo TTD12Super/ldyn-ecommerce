@@ -44,6 +44,9 @@ server:
     include-exception: false
 
 logging:
+  structured:
+    format:
+      console: ecs
   pattern:
     level: '%5p [requestId=%X{requestId:-}]'
 
@@ -73,3 +76,13 @@ ldyn:
     public-base-url: ${LDYN_PAYMENT_PUBLIC_BASE_URL:http://127.0.0.1:5173}
     simulated-secret: ${LDYN_PAYMENT_SIMULATED_SECRET:local-only-payment-secret}
     ttl: ${LDYN_PAYMENT_TTL:15m}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
