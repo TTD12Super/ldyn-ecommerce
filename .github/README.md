@@ -42,3 +42,18 @@ available after this one-time initialization. All subsequent tasks follow
 [the normal Git policy](../docs/25_GIT_BRANCH_PR_POLICY.md), with one branch and
 one reviewed PR per task. Preserve branch protection and stop if checks, review
 or permissions block a merge.
+
+## Required quality-gate checks
+
+After the first workflow run, configure `main` protection to require these exact
+job checks on pull requests:
+
+- `backend-clean-verify`
+- `frontend-quality`
+- `e2e-system`
+- `dependency-and-secret-scan`
+- `ai-boundary`
+
+The workflow runs on pull requests and pushes to `main`. It creates no release or
+deployment and never receives production credentials. Artifacts and test output
+are therefore tied to the checked commit SHA by GitHub Actions.

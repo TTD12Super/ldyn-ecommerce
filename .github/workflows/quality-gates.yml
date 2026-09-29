@@ -1,0 +1,90 @@
+name: quality-gates
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: backend-clean-verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Backend clean verify (unit, integration, API and Flyway)
+        run: ./scripts/verify-backend.sh
+
+  frontend:
+    name: frontend-quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --prefix frontend
+      - run: ./scripts/verify-frontend.sh
+
+  e2e:
+    name: e2e-system
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            e2e/package-lock.json
+      - run: npm ci --prefix frontend
+      - run: npm ci --prefix e2e
+      - run: npx --prefix e2e playwright install --with-deps chromium
+      - run: npm --prefix e2e run typecheck
+      - run: npm --prefix e2e test
+
+  security:
+    name: dependency-and-secret-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --prefix frontend
+      - run: npm audit --prefix frontend --audit-level=high
+      - name: Reject tracked secrets and private keys
+        shell: bash
+        run: |
+          ! git ls-files | grep -E '(^|/)(\.env|.*\.pem|.*\.key|.*terraform\.tfstate)$'
+          ! git grep -n -E 'BEGIN (RSA|OPENSSH|EC|DSA) PRIVATE KEY' -- ':!*.md'
+
+  ai-boundary:
+    name: ai-boundary
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate AI service boundary
+        run: |
+          if [ -f ai-service/pyproject.toml ]; then
+            python -m compileall ai-service
+          else
+            echo 'AI service is intentionally out of scope; boundary check is N/A.'
+          fi
